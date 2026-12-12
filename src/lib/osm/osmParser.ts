@@ -1,3 +1,4 @@
+import { buffer, point } from '@turf/turf';
 import type { BuildingFeature } from '@/types/eaves';
 
 export interface OverpassLatLon {
@@ -49,9 +50,65 @@ export interface ParsedBuildingsResult {
   verifiedBuildingCount: number;
 }
 
+export type CanopySourceType = 'tree' | 'park' | 'forest' | 'wood';
+
+export interface CanopyFeature {
+  id: string;
+  geometry: GeoJSON.Polygon;
+  sourceType: CanopySourceType;
+  name?: string;
+}
+
+export type FootwayHighwayType =
+  | 'footway'
+  | 'pedestrian'
+  | 'residential'
+  | 'path'
+  | 'living_street';
+
+export interface FootwayFeature {
+  id: string;
+  name: string;
+  highway: FootwayHighwayType;
+  geometry: GeoJSON.LineString;
+}
+
+export type PoiCategory = 'bus_stop' | 'school' | 'park';
+
+export interface PoiFeature {
+  id: string;
+  name: string;
+  category: PoiCategory;
+  coordinates: [number, number];
+}
+
+export interface ParsedOsmArea {
+  buildings: BuildingFeature[];
+  canopy: CanopyFeature[];
+  footways: FootwayFeature[];
+  pois: PoiFeature[];
+  dataConfidencePct: number;
+  stats: {
+    buildingCount: number;
+    verifiedBuildingCount: number;
+    canopyCount: number;
+    footwayCount: number;
+    poiCount: number;
+  };
+}
+
 export const METERS_PER_LEVEL = 3.5;
 export const DEFAULT_BUILDING_HEIGHT_METERS = 7.0;
+export const TREE_CANOPY_RADIUS_METERS = 4.0;
 const FEET_TO_METERS = 0.3048;
+
+const FOOTWAY_HIGHWAY_SET = new Set<FootwayHighwayType>([
+  'footway',
+  'pedestrian',
+  'residential',
+  'path',
+  'living_street',
+]);
 
 function roundCoord(value: number): number {
   return Math.round(value * 1e6) / 1e6;
@@ -61,7 +118,7 @@ function roundMeters(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-function coordsEqual(a: [number, number], b: [number, number]): boolean {
+function coordsEqual(a: GeoJSON.Position, b: GeoJSON.Position): boolean {
   return a[0] === b[0] && a[1] === b[1];
 }
 
@@ -247,20 +304,134 @@ export function resolveBuildingHeight(tags?: Record<string, string>): {
   };
 }
 
-/**
- * Parse OSM Overpass elements into normalized BuildingFeature[] and compute Data Confidence %.
- */
-export function parseOsmBuildings(data: OverpassResponse): ParsedBuildingsResult {
-  const elements = data.elements ?? [];
+interface OsmLookupContext {
+  nodeLookup: Map<number, OverpassLatLon>;
+  wayLookup: Map<number, OverpassWay>;
+}
+
+function createLookupContext(elements: OverpassElement[]): OsmLookupContext {
   const nodeLookup = buildNodeLookup(elements);
   const wayLookup = new Map<number, OverpassWay>();
-
   for (const el of elements) {
     if (el.type === 'way') {
       wayLookup.set(el.id, el);
     }
   }
+  return { nodeLookup, wayLookup };
+}
 
+function extractElementPolygons(
+  el: OverpassElement,
+  ctx: OsmLookupContext
+): Array<{ id: string; polygon: GeoJSON.Polygon }> {
+  if (el.type === 'way') {
+    const ring = toClosedRing(resolveWayPoints(el, ctx.nodeLookup));
+    if (!ring) return [];
+    return [{ id: `way/${el.id}`, polygon: { type: 'Polygon', coordinates: [ring] } }];
+  }
+
+  if (el.type === 'relation') {
+    const outerRings = extractRelationOuterRings(el, ctx.wayLookup, ctx.nodeLookup);
+    return outerRings.map((ring, idx) => ({
+      id: outerRings.length === 1 ? `relation/${el.id}` : `relation/${el.id}#${idx}`,
+      polygon: { type: 'Polygon', coordinates: [ring] },
+    }));
+  }
+
+  return [];
+}
+
+function toLineStringCoords(points: OverpassLatLon[]): [number, number][] | null {
+  const coords: [number, number][] = [];
+  for (const pt of points) {
+    if (!Number.isFinite(pt.lon) || !Number.isFinite(pt.lat)) continue;
+    const coord: [number, number] = [roundCoord(pt.lon), roundCoord(pt.lat)];
+    if (coords.length === 0 || !coordsEqual(coords[coords.length - 1], coord)) {
+      coords.push(coord);
+    }
+  }
+  return coords.length >= 2 ? coords : null;
+}
+
+function roundPolygonCoords(polygon: GeoJSON.Polygon): GeoJSON.Polygon {
+  return {
+    type: 'Polygon',
+    coordinates: polygon.coordinates.map((ring) =>
+      ring.map(([lng, lat]) => [roundCoord(lng), roundCoord(lat)] as [number, number])
+    ),
+  };
+}
+
+function createTreeCanopyPolygon(lng: number, lat: number): GeoJSON.Polygon | null {
+  const buffered = buffer(point([lng, lat]), TREE_CANOPY_RADIUS_METERS, {
+    units: 'meters',
+    steps: 8,
+  });
+  if (!buffered) return null;
+  if (buffered.geometry.type === 'Polygon') {
+    return roundPolygonCoords(buffered.geometry);
+  }
+  if (buffered.geometry.type === 'MultiPolygon' && buffered.geometry.coordinates[0]) {
+    return roundPolygonCoords({
+      type: 'Polygon',
+      coordinates: buffered.geometry.coordinates[0],
+    });
+  }
+  return null;
+}
+
+function resolveCanopySourceType(tags: Record<string, string>): CanopySourceType | null {
+  if (tags.leisure === 'park') return 'park';
+  if (tags.landuse === 'forest') return 'forest';
+  if (tags.natural === 'wood') return 'wood';
+  return null;
+}
+
+function resolvePoiCategory(tags: Record<string, string>): PoiCategory | null {
+  if (
+    tags.highway === 'bus_stop' ||
+    tags.amenity === 'bus_station' ||
+    ((tags.public_transport === 'platform' || tags.public_transport === 'stop_position') &&
+      tags.bus === 'yes')
+  ) {
+    return 'bus_stop';
+  }
+  if (tags.amenity === 'school') return 'school';
+  if (tags.leisure === 'park') return 'park';
+  return null;
+}
+
+function defaultPoiName(category: PoiCategory): string {
+  switch (category) {
+    case 'bus_stop':
+      return 'Bus Stop';
+    case 'school':
+      return 'School';
+    case 'park':
+      return 'Park';
+  }
+}
+
+function computeRingCentroid(ring: GeoJSON.Position[]): [number, number] | null {
+  const uniqueCount =
+    ring.length > 1 && coordsEqual(ring[0], ring[ring.length - 1])
+      ? ring.length - 1
+      : ring.length;
+  if (uniqueCount === 0) return null;
+
+  let sumLng = 0;
+  let sumLat = 0;
+  for (let i = 0; i < uniqueCount; i++) {
+    sumLng += ring[i][0];
+    sumLat += ring[i][1];
+  }
+  return [roundCoord(sumLng / uniqueCount), roundCoord(sumLat / uniqueCount)];
+}
+
+function extractBuildingsWithContext(
+  elements: OverpassElement[],
+  ctx: OsmLookupContext
+): ParsedBuildingsResult {
   const buildings: BuildingFeature[] = [];
   const seenIds = new Set<string>();
 
@@ -268,43 +439,18 @@ export function parseOsmBuildings(data: OverpassResponse): ParsedBuildingsResult
     const tags = el.tags;
     if (!tags?.building || tags.building === 'no') continue;
 
-    if (el.type === 'way') {
-      const ring = toClosedRing(resolveWayPoints(el, nodeLookup));
-      if (!ring) continue;
+    const polygons = extractElementPolygons(el, ctx);
+    if (polygons.length === 0) continue;
 
-      const id = `way/${el.id}`;
+    const { heightMeters, heightSource } = resolveBuildingHeight(tags);
+    for (const { id, polygon } of polygons) {
       if (seenIds.has(id)) continue;
       seenIds.add(id);
-
-      const { heightMeters, heightSource } = resolveBuildingHeight(tags);
       buildings.push({
         id,
-        footprint: {
-          type: 'Polygon',
-          coordinates: [ring],
-        },
+        footprint: polygon,
         heightMeters,
         heightSource,
-      });
-    } else if (el.type === 'relation') {
-      const outerRings = extractRelationOuterRings(el, wayLookup, nodeLookup);
-      if (outerRings.length === 0) continue;
-
-      const { heightMeters, heightSource } = resolveBuildingHeight(tags);
-      outerRings.forEach((ring, idx) => {
-        const id = outerRings.length === 1 ? `relation/${el.id}` : `relation/${el.id}#${idx}`;
-        if (seenIds.has(id)) return;
-        seenIds.add(id);
-
-        buildings.push({
-          id,
-          footprint: {
-            type: 'Polygon',
-            coordinates: [ring],
-          },
-          heightMeters,
-          heightSource,
-        });
       });
     }
   }
@@ -322,5 +468,143 @@ export function parseOsmBuildings(data: OverpassResponse): ParsedBuildingsResult
     buildings,
     dataConfidencePct,
     verifiedBuildingCount,
+  };
+}
+
+/**
+ * Parse OSM Overpass elements into normalized BuildingFeature[] and compute Data Confidence %.
+ */
+export function parseOsmBuildings(data: OverpassResponse): ParsedBuildingsResult {
+  const elements = data.elements ?? [];
+  const ctx = createLookupContext(elements);
+  return extractBuildingsWithContext(elements, ctx);
+}
+
+/**
+ * Parse an Overpass API response into buildings, tree/park canopy zones,
+ * pedestrian footway segments, POIs, and building height Data Confidence %.
+ */
+export function parseOsmArea(data: OverpassResponse): ParsedOsmArea {
+  const elements = data.elements ?? [];
+  const ctx = createLookupContext(elements);
+
+  const { buildings, dataConfidencePct, verifiedBuildingCount } = extractBuildingsWithContext(
+    elements,
+    ctx
+  );
+
+  const canopy: CanopyFeature[] = [];
+  const footways: FootwayFeature[] = [];
+  const pois: PoiFeature[] = [];
+
+  const seenCanopyIds = new Set<string>();
+  const seenFootwayIds = new Set<string>();
+  const seenPoiIds = new Set<string>();
+
+  for (const el of elements) {
+    const tags = el.tags;
+    if (!tags) continue;
+
+    // 1. Tree & vegetation canopy
+    if (el.type === 'node' && tags.natural === 'tree') {
+      const id = `node/${el.id}`;
+      if (!seenCanopyIds.has(id) && Number.isFinite(el.lon) && Number.isFinite(el.lat)) {
+        const treePoly = createTreeCanopyPolygon(el.lon, el.lat);
+        if (treePoly) {
+          seenCanopyIds.add(id);
+          canopy.push({
+            id,
+            geometry: treePoly,
+            sourceType: 'tree',
+          });
+        }
+      }
+    } else {
+      const canopySource = resolveCanopySourceType(tags);
+      if (canopySource) {
+        const polygons = extractElementPolygons(el, ctx);
+        const name = tags.name || tags['name:en'];
+        for (const { id, polygon } of polygons) {
+          if (seenCanopyIds.has(id)) continue;
+          seenCanopyIds.add(id);
+          canopy.push({
+            id,
+            geometry: polygon,
+            sourceType: canopySource,
+            ...(name ? { name } : {}),
+          });
+        }
+      }
+    }
+
+    // 2. Pedestrian footway network
+    if (el.type === 'way' && tags.highway && FOOTWAY_HIGHWAY_SET.has(tags.highway as FootwayHighwayType)) {
+      const id = `way/${el.id}`;
+      if (!seenFootwayIds.has(id)) {
+        const coords = toLineStringCoords(resolveWayPoints(el, ctx.nodeLookup));
+        if (coords) {
+          seenFootwayIds.add(id);
+          const highway = tags.highway as FootwayHighwayType;
+          footways.push({
+            id,
+            name:
+              tags.name ||
+              tags['name:en'] ||
+              tags['addr:street'] ||
+              `Unnamed ${highway.replace('_', ' ')}`,
+            highway,
+            geometry: {
+              type: 'LineString',
+              coordinates: coords,
+            },
+          });
+        }
+      }
+    }
+
+    // 3. POIs (bus stop, school, park)
+    const poiCategory = resolvePoiCategory(tags);
+    if (poiCategory) {
+      const id = `${el.type}/${el.id}`;
+      if (!seenPoiIds.has(id)) {
+        let coords: [number, number] | null = null;
+        if (el.type === 'node' && Number.isFinite(el.lon) && Number.isFinite(el.lat)) {
+          coords = [roundCoord(el.lon), roundCoord(el.lat)];
+        } else {
+          const polygons = extractElementPolygons(el, ctx);
+          if (polygons.length > 0) {
+            coords = computeRingCentroid(polygons[0].polygon.coordinates[0]);
+          } else if (el.type === 'way') {
+            const line = toLineStringCoords(resolveWayPoints(el, ctx.nodeLookup));
+            if (line) coords = computeRingCentroid(line);
+          }
+        }
+
+        if (coords) {
+          seenPoiIds.add(id);
+          pois.push({
+            id,
+            name: tags.name || tags['name:en'] || defaultPoiName(poiCategory),
+            category: poiCategory,
+            coordinates: coords,
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    buildings,
+    canopy,
+    footways,
+    pois,
+    dataConfidencePct,
+    stats: {
+      buildingCount: buildings.length,
+      verifiedBuildingCount,
+      canopyCount: canopy.length,
+      footwayCount: footways.length,
+      poiCount: pois.length,
+    },
   };
 }
