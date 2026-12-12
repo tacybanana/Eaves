@@ -6,6 +6,7 @@ import {
   type OverpassResponse,
   type ParsedOsmArea,
 } from '../src/lib/osm/osmParser';
+import { buildOverpassQuery } from '../src/lib/osm/overpass';
 
 interface PresetSpec {
   id: string;
@@ -67,6 +68,8 @@ const PRESETS: PresetSpec[] = [
   },
 ];
 
+const PRESET_QUERY_TIMEOUT_SECONDS = 45;
+
 const OVERPASS_ENDPOINTS = [
   'https://overpass.openstreetmap.fr/api/interpreter',
   'https://overpass-api.de/api/interpreter',
@@ -74,31 +77,6 @@ const OVERPASS_ENDPOINTS = [
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function buildOverpassQuery(bbox: PresetSpec['bbox']): string {
-  return [
-    `[out:json][timeout:45][bbox:${bbox.south},${bbox.west},${bbox.north},${bbox.east}];`,
-    '(',
-    '  way["building"];',
-    '  relation["building"];',
-    '  node["natural"="tree"];',
-    '  way["leisure"="park"];',
-    '  relation["leisure"="park"];',
-    '  way["landuse"="forest"];',
-    '  relation["landuse"="forest"];',
-    '  way["natural"="wood"];',
-    '  relation["natural"="wood"];',
-    '  way["highway"~"^(footway|pedestrian|residential|path|living_street)$"];',
-    '  node["highway"="bus_stop"];',
-    '  node["amenity"="bus_station"];',
-    '  node["public_transport"~"^(platform|stop_position)$"]["bus"="yes"];',
-    '  node["amenity"="school"];',
-    '  way["amenity"="school"];',
-    '  relation["amenity"="school"];',
-    ');',
-    'out geom;',
-  ].join('\n');
 }
 
 async function fetchOverpassWithRetry(query: string, maxAttempts = 4): Promise<OverpassResponse> {
@@ -255,7 +233,7 @@ async function main(): Promise<void> {
     }
 
     console.log(`Fetching Overpass data for ${preset.name} (${preset.id})...`);
-    const query = buildOverpassQuery(preset.bbox);
+    const query = buildOverpassQuery(preset.bbox, PRESET_QUERY_TIMEOUT_SECONDS);
     const raw = await fetchOverpassWithRetry(query);
     const parsed = parseOsmArea(raw);
     const defaultRoute = pickDefaultRoute(parsed.footways, preset.bbox);

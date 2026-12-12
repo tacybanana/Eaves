@@ -59,9 +59,13 @@ export function bboxFromCenterRadius(
 }
 
 /**
- * Build the Overpass QL query matching scripts/fetch-presets.ts for buildings, canopy, footways, and POIs.
+ * Build the Overpass QL query for buildings, canopy, footways, and POIs.
+ * Shared by the live route (25 s default) and scripts/fetch-presets.ts (45 s) so both stay in sync.
  */
-export function buildOverpassQuery(bbox: OsmBbox, timeoutSeconds = 25): string {
+export function buildOverpassQuery(
+  bbox: OsmBbox,
+  timeoutSeconds = Math.floor(OVERPASS_TIMEOUT_MS / 1000)
+): string {
   return [
     `[out:json][timeout:${timeoutSeconds}][bbox:${bbox.south},${bbox.west},${bbox.north},${bbox.east}];`,
     "(",
