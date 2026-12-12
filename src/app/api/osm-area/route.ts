@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { parseOsmArea } from "@/lib/osm/osmParser";
+import { parseOsmArea, type ParsedOsmArea } from "@/lib/osm/osmParser";
 import {
   bboxFromCenterRadius,
   buildOverpassQuery,
@@ -10,11 +10,123 @@ import {
   OSM_ATTRIBUTION,
   OVERPASS_TIMEOUT_MS,
   OverpassTimeoutError,
+  type OsmBbox,
 } from "@/lib/osm/overpass";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
 };
+
+// ponytail: in-memory, per server instance. Move limiter and cache to a shared
+// store (e.g. Redis) if the app runs on many instances and quota matters.
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 10;
+const RATE_LIMIT_MAX_CLIENTS = 5_000;
+const MAX_CONCURRENT_UPSTREAM = 4;
+const CACHE_TTL_MS = 5 * 60_000;
+const CACHE_MAX_ENTRIES = 64;
+const BUSY_RETRY_AFTER_SECONDS = 5;
+
+interface CachedArea {
+  expiresAt: number;
+  bbox: OsmBbox;
+  fetchedAt: string;
+  area: ParsedOsmArea;
+}
+
+const requestLog = new Map<string, number[]>();
+const areaCache = new Map<string, CachedArea>();
+const pendingAreas = new Map<string, Promise<CachedArea>>();
+let upstreamInFlight = 0;
+
+/**
+ * Client IP from proxy headers. x-forwarded-for is trusted only because the
+ * deploy target (a managed edge proxy) overwrites it; behind no proxy it is spoofable.
+ */
+function clientIp(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+/**
+ * Sliding-window limiter. Returns seconds to wait when the client is over the limit, else null.
+ */
+function rateLimitRetryAfter(ip: string, now: number): number | null {
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  const hits = (requestLog.get(ip) ?? []).filter((t) => t > windowStart);
+
+  if (hits.length >= RATE_LIMIT_MAX_REQUESTS) {
+    requestLog.set(ip, hits);
+    return Math.max(1, Math.ceil((hits[0] + RATE_LIMIT_WINDOW_MS - now) / 1000));
+  }
+
+  hits.push(now);
+  requestLog.delete(ip);
+  requestLog.set(ip, hits);
+
+  if (requestLog.size > RATE_LIMIT_MAX_CLIENTS) {
+    for (const [key, times] of requestLog) {
+      if (times[times.length - 1] <= windowStart) requestLog.delete(key);
+    }
+    // Still full of active clients: drop the least recently seen.
+    while (requestLog.size > RATE_LIMIT_MAX_CLIENTS) {
+      requestLog.delete(requestLog.keys().next().value!);
+    }
+  }
+  return null;
+}
+
+function readCache(key: string, now: number): CachedArea | null {
+  const hit = areaCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt <= now) {
+    areaCache.delete(key);
+    return null;
+  }
+  return hit;
+}
+
+function writeCache(key: string, entry: CachedArea): void {
+  areaCache.delete(key);
+  areaCache.set(key, entry);
+  while (areaCache.size > CACHE_MAX_ENTRIES) {
+    areaCache.delete(areaCache.keys().next().value!);
+  }
+}
+
+/**
+ * Fetch and parse one area, holding a concurrency slot. Not tied to a single
+ * client's abort signal because concurrent identical requests share this promise;
+ * the overall Overpass timeout still bounds it.
+ */
+async function loadArea(key: string, bbox: OsmBbox): Promise<CachedArea> {
+  upstreamInFlight++;
+  try {
+    const query = buildOverpassQuery(bbox, Math.floor(OVERPASS_TIMEOUT_MS / 1000));
+    const raw = await fetchOverpassArea(query, OVERPASS_TIMEOUT_MS);
+    const entry: CachedArea = {
+      expiresAt: Date.now() + CACHE_TTL_MS,
+      bbox,
+      fetchedAt: new Date().toISOString(),
+      area: parseOsmArea(raw),
+    };
+    writeCache(key, entry);
+    return entry;
+  } finally {
+    upstreamInFlight--;
+    pendingAreas.delete(key);
+  }
+}
+
+function retryLater(error: string, status: number, retryAfterSeconds: number) {
+  return NextResponse.json(
+    { error },
+    {
+      status,
+      headers: { ...NO_STORE_HEADERS, "Retry-After": String(retryAfterSeconds) },
+    }
+  );
+}
 
 const coordinateParam = (min: number, max: number, label: string) =>
   z
@@ -49,6 +161,11 @@ const osmAreaQuerySchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
+  const retryAfter = rateLimitRetryAfter(clientIp(request), Date.now());
+  if (retryAfter !== null) {
+    return retryLater("Too many requests. Please retry later.", 429, retryAfter);
+  }
+
   const { searchParams } = request.nextUrl;
   const parsedQuery = osmAreaQuerySchema.safeParse({
     lat: searchParams.get("lat") ?? undefined,
@@ -69,26 +186,38 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const { lat, lng, radius } = parsedQuery.data;
-  const bbox = bboxFromCenterRadius(lat, lng, radius);
-  const query = buildOverpassQuery(bbox, Math.floor(OVERPASS_TIMEOUT_MS / 1000));
+  // Round to ~11 m and whole meters so nearby repeat requests share one cache entry.
+  const lat = Math.round(parsedQuery.data.lat * 1e4) / 1e4;
+  const lng = Math.round(parsedQuery.data.lng * 1e4) / 1e4;
+  const radius = Math.round(parsedQuery.data.radius);
+  const cacheKey = `${lat},${lng},${radius}`;
 
   try {
-    const raw = await fetchOverpassArea(
-      query,
-      OVERPASS_TIMEOUT_MS,
-      request.signal
-    );
-    const parsed = parseOsmArea(raw);
+    let entry = readCache(cacheKey, Date.now());
+    if (!entry) {
+      let pending = pendingAreas.get(cacheKey);
+      if (!pending) {
+        if (upstreamInFlight >= MAX_CONCURRENT_UPSTREAM) {
+          return retryLater(
+            "Map data service is busy. Please retry shortly.",
+            503,
+            BUSY_RETRY_AFTER_SECONDS
+          );
+        }
+        pending = loadArea(cacheKey, bboxFromCenterRadius(lat, lng, radius));
+        pendingAreas.set(cacheKey, pending);
+      }
+      entry = await pending;
+    }
 
     return NextResponse.json(
       {
-        bbox,
+        bbox: entry.bbox,
         center: { lat, lng },
         timeZone: null as string | null,
         attribution: OSM_ATTRIBUTION,
-        fetchedAt: new Date().toISOString(),
-        ...parsed,
+        fetchedAt: entry.fetchedAt,
+        ...entry.area,
       },
       { status: 200, headers: NO_STORE_HEADERS }
     );
