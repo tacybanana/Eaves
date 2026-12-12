@@ -70,6 +70,10 @@ export function computeShadowOffset(
 /**
  * Project a single building's 2D shadow polygon as the convex hull of its base footprint
  * combined with its translated shadow tip footprint.
+ *
+ * Approximation: taking the convex hull of the base and translated footprints
+ * overestimates shade for concave (e.g., L- or U-shaped) footprints by filling
+ * their recessed courtyard or notch area.
  */
 export function projectBuildingShadow(
   building: BuildingFeature,

@@ -69,6 +69,7 @@ The core principle of **Eaves** is **zero hallucination in geometry and routing*
 1. **Building Height Transparency (Honest Fallback):** If an OSM building polygon has neither `height` nor `building:levels`, the system applies an explicit fallback height (e.g., `7.0m` / ~2 stories) and marks the building with `heightSource: 'estimated_default'`. The HUD displays the **Data Confidence** metric (e.g., `78% Verified Building Heights`).
 2. **Vegetation & Tree Canopy Layer:** Beyond building shadows, the engine must pull OSM tags `natural=tree`, `landuse=forest`, `leisure=park`, and `natural=wood` as shaded zones (*canopy buffer*) so low-rise residential neighborhoods remain accurate.
 3. **Resilience Against Overpass API Timeouts:** Provide **3 Area Presets** with locally cached GeoJSON snapshots in `public/presets/` (e.g., *Singapore CBD / Marina*, *Tokyo Shinjuku*, *Manhattan Midtown*) so demos and testing run in milliseconds without *rate-limit* risk, while still offering a *Live OSM Fetch* mode for arbitrary coordinates.
+4. **Convex Hull Shadow Approximation (Known Limitation):** Building shadows are projected as the convex hull of the base footprint and translated shadow footprint, which guarantees valid single polygons at low cost but overestimates shade for concave footprints (e.g., L- or U-shaped buildings).
 
 ---
 
