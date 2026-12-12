@@ -3,8 +3,18 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import type { Map as MapLibreMap, StyleSpecification } from 'maplibre-gl';
+import type {
+  GeoJSONSource,
+  Map as MapLibreMap,
+  StyleSpecification,
+} from 'maplibre-gl';
 import type { PresetSnapshot } from '@/lib/client/presets';
+import {
+  EMPTY_FEATURE_COLLECTION,
+  type BuildingsGeoJson,
+  type CanopyGeoJson,
+  type ShadowsGeoJson,
+} from '@/lib/client/shadeEngine';
 
 const CARTO_POSITRON_STYLE =
   'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
@@ -26,6 +36,21 @@ const FALLBACK_MUTED_STYLE: StyleSpecification = {
 const DEFAULT_PITCH = 42;
 const DEFAULT_BEARING = -12;
 
+const SOURCE_CANOPY = 'eaves-canopy-src';
+const SOURCE_SHADOWS = 'eaves-shadows-src';
+const SOURCE_BUILDINGS = 'eaves-buildings-src';
+
+const LAYER_CANOPY_FILL = 'eaves-canopy-fill';
+const LAYER_CANOPY_OUTLINE = 'eaves-canopy-outline';
+const LAYER_SHADOWS_FILL = 'eaves-shadows-fill';
+const LAYER_BUILDINGS_EXTRUSION = 'eaves-buildings-extrusion';
+
+export interface LayerVisibility {
+  shadows: boolean;
+  canopy: boolean;
+  hotspots: boolean;
+}
+
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
@@ -45,26 +70,160 @@ function getResponsivePadding(container: HTMLElement | null) {
   return { top: 44, bottom: 120, left: 328, right: 368 };
 }
 
+function setGeoJsonSourceData(
+  map: MapLibreMap,
+  sourceId: string,
+  data: GeoJSON.GeoJSON
+) {
+  const source = map.getSource(sourceId) as GeoJSONSource | undefined;
+  if (source && typeof source.setData === 'function') {
+    source.setData(data);
+  }
+}
+
+function setLayerVisibility(
+  map: MapLibreMap,
+  layerId: string,
+  visible: boolean
+) {
+  if (map.getLayer(layerId)) {
+    map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
+  }
+}
+
 export interface EavesMapProps {
   preset: PresetSnapshot | null;
   presetLoading: boolean;
   presetError: string | null;
+  canopyGeoJson: CanopyGeoJson | null;
+  shadowsGeoJson: ShadowsGeoJson | null;
+  buildingsGeoJson: BuildingsGeoJson | null;
+  layerVisibility?: LayerVisibility;
 }
 
 export function EavesMap({
   preset,
   presetLoading,
   presetError,
+  canopyGeoJson,
+  shadowsGeoJson,
+  buildingsGeoJson,
+  layerVisibility = { shadows: true, canopy: true, hotspots: true },
 }: EavesMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const presetRef = useRef<PresetSnapshot | null>(preset);
+  const canopyRef = useRef<CanopyGeoJson | null>(canopyGeoJson);
+  const shadowsRef = useRef<ShadowsGeoJson | null>(shadowsGeoJson);
+  const buildingsRef = useRef<BuildingsGeoJson | null>(buildingsGeoJson);
+  const visibilityRef = useRef<LayerVisibility>(layerVisibility);
   const fallbackAppliedRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
 
   useEffect(() => {
     presetRef.current = preset;
   }, [preset]);
+
+  useEffect(() => {
+    canopyRef.current = canopyGeoJson;
+  }, [canopyGeoJson]);
+
+  useEffect(() => {
+    shadowsRef.current = shadowsGeoJson;
+  }, [shadowsGeoJson]);
+
+  useEffect(() => {
+    buildingsRef.current = buildingsGeoJson;
+  }, [buildingsGeoJson]);
+
+  useEffect(() => {
+    visibilityRef.current = layerVisibility;
+  }, [layerVisibility]);
+
+  const ensureEavesLayers = useCallback((map: MapLibreMap) => {
+    if (!map.getSource(SOURCE_CANOPY)) {
+      map.addSource(SOURCE_CANOPY, {
+        type: 'geojson',
+        data: canopyRef.current ?? EMPTY_FEATURE_COLLECTION,
+      });
+    }
+    if (!map.getSource(SOURCE_SHADOWS)) {
+      map.addSource(SOURCE_SHADOWS, {
+        type: 'geojson',
+        data: shadowsRef.current ?? EMPTY_FEATURE_COLLECTION,
+      });
+    }
+    if (!map.getSource(SOURCE_BUILDINGS)) {
+      map.addSource(SOURCE_BUILDINGS, {
+        type: 'geojson',
+        data: buildingsRef.current ?? EMPTY_FEATURE_COLLECTION,
+      });
+    }
+
+    // Layer order follows docs/DESIGN.md strictly:
+    // 1. Base Map -> 2. Canopy -> 3. Projected Shadows -> 4. 2.5D Buildings
+    if (!map.getLayer(LAYER_CANOPY_FILL)) {
+      map.addLayer({
+        id: LAYER_CANOPY_FILL,
+        type: 'fill',
+        source: SOURCE_CANOPY,
+        paint: {
+          'fill-color': '#10B981',
+          'fill-opacity': 0.22,
+        },
+      });
+    }
+    if (!map.getLayer(LAYER_CANOPY_OUTLINE)) {
+      map.addLayer({
+        id: LAYER_CANOPY_OUTLINE,
+        type: 'line',
+        source: SOURCE_CANOPY,
+        paint: {
+          'line-color': '#059669',
+          'line-width': 1,
+        },
+      });
+    }
+    if (!map.getLayer(LAYER_SHADOWS_FILL)) {
+      map.addLayer({
+        id: LAYER_SHADOWS_FILL,
+        type: 'fill',
+        source: SOURCE_SHADOWS,
+        paint: {
+          'fill-color': '#0F172A',
+          'fill-opacity': 0.38,
+        },
+      });
+    }
+    if (!map.getLayer(LAYER_BUILDINGS_EXTRUSION)) {
+      map.addLayer({
+        id: LAYER_BUILDINGS_EXTRUSION,
+        type: 'fill-extrusion',
+        source: SOURCE_BUILDINGS,
+        paint: {
+          'fill-extrusion-color': [
+            'case',
+            ['==', ['get', 'heightSource'], 'estimated_default'],
+            '#F1F5F9',
+            '#E2E8F0',
+          ],
+          'fill-extrusion-height': ['get', 'heightMeters'],
+          'fill-extrusion-base': 0,
+          'fill-extrusion-opacity': [
+            'case',
+            ['==', ['get', 'heightSource'], 'estimated_default'],
+            0.72,
+            0.9,
+          ],
+        },
+      });
+    }
+
+    const vis = visibilityRef.current;
+    setLayerVisibility(map, LAYER_CANOPY_FILL, vis.canopy);
+    setLayerVisibility(map, LAYER_CANOPY_OUTLINE, vis.canopy);
+    setLayerVisibility(map, LAYER_SHADOWS_FILL, vis.shadows);
+  }, []);
 
   const fitToPreset = useCallback(
     (targetPreset: PresetSnapshot, immediate = false) => {
@@ -132,8 +291,17 @@ export function EavesMap({
         'top-right'
       );
 
+      instance.on('style.load', () => {
+        if (!instance || cancelled) return;
+        ensureEavesLayers(instance);
+      });
+
       instance.on('error', () => {
-        if (!instance || fallbackAppliedRef.current || instance.isStyleLoaded()) {
+        if (
+          !instance ||
+          fallbackAppliedRef.current ||
+          instance.isStyleLoaded()
+        ) {
           return;
         }
         fallbackAppliedRef.current = true;
@@ -141,7 +309,8 @@ export function EavesMap({
       });
 
       instance.once('load', () => {
-        if (cancelled) return;
+        if (cancelled || !instance) return;
+        ensureEavesLayers(instance);
         setMapReady(true);
         if (presetRef.current) {
           fitToPreset(presetRef.current, true);
@@ -165,12 +334,53 @@ export function EavesMap({
       mapRef.current = null;
       setMapReady(false);
     };
-  }, [fitToPreset]);
+  }, [ensureEavesLayers, fitToPreset]);
 
   useEffect(() => {
     if (!mapReady || !preset) return;
     fitToPreset(preset, false);
   }, [mapReady, preset, fitToPreset]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    ensureEavesLayers(map);
+    setGeoJsonSourceData(
+      map,
+      SOURCE_CANOPY,
+      canopyGeoJson ?? EMPTY_FEATURE_COLLECTION
+    );
+  }, [mapReady, canopyGeoJson, ensureEavesLayers]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    ensureEavesLayers(map);
+    setGeoJsonSourceData(
+      map,
+      SOURCE_SHADOWS,
+      shadowsGeoJson ?? EMPTY_FEATURE_COLLECTION
+    );
+  }, [mapReady, shadowsGeoJson, ensureEavesLayers]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    ensureEavesLayers(map);
+    setGeoJsonSourceData(
+      map,
+      SOURCE_BUILDINGS,
+      buildingsGeoJson ?? EMPTY_FEATURE_COLLECTION
+    );
+  }, [mapReady, buildingsGeoJson, ensureEavesLayers]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    setLayerVisibility(map, LAYER_CANOPY_FILL, layerVisibility.canopy);
+    setLayerVisibility(map, LAYER_CANOPY_OUTLINE, layerVisibility.canopy);
+    setLayerVisibility(map, LAYER_SHADOWS_FILL, layerVisibility.shadows);
+  }, [mapReady, layerVisibility]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

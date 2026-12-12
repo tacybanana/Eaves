@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
 import type { WeatherContext } from '@/types/eaves';
 import {
   DEFAULT_PRESET_ID,
@@ -10,6 +10,16 @@ import {
   type PresetId,
   type PresetSnapshot,
 } from '@/lib/client/presets';
+import {
+  DEFAULT_SOLAR_MINUTES,
+  getTodayInTimeZone,
+  zonedDateTimeToUtc,
+} from '@/lib/client/solarTime';
+import {
+  buildingsToFeatureCollection,
+  canopyToFeatureCollection,
+  computeSolarAndShadows,
+} from '@/lib/client/shadeEngine';
 import { TopNav, type WorkspaceTab } from '@/components/layout/TopNav';
 import { BenchmarkView } from '@/components/benchmark/BenchmarkView';
 import { ArchitectureView } from '@/components/architecture/ArchitectureView';
@@ -41,6 +51,8 @@ export function EavesWorkspace() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('map');
   const [selectedPresetId, setSelectedPresetId] =
     useState<PresetId>(DEFAULT_PRESET_ID);
+  const [minutesFromMidnight] = useState<number>(DEFAULT_SOLAR_MINUTES);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [weatherState, setWeatherState] = useState<WeatherState>({
     forPresetId: null,
     data: null,
@@ -54,6 +66,12 @@ export function EavesWorkspace() {
   const presetMeta = getPresetMeta(selectedPresetId);
   const weatherLoading = weatherState.forPresetId !== selectedPresetId;
   const presetLoading = presetState.forPresetId !== selectedPresetId;
+
+  useEffect(() => {
+    startTransition(() => {
+      setSelectedDate(getTodayInTimeZone(presetMeta.timeZone));
+    });
+  }, [presetMeta.timeZone]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -110,6 +128,29 @@ export function EavesWorkspace() {
     return () => controller.abort();
   }, [presetMeta.center.lat, presetMeta.center.lng, selectedPresetId]);
 
+  const activePreset = presetState.snapshot;
+
+  const buildingsGeoJson = useMemo(
+    () => (activePreset ? buildingsToFeatureCollection(activePreset.buildings) : null),
+    [activePreset]
+  );
+
+  const canopyGeoJson = useMemo(
+    () => (activePreset ? canopyToFeatureCollection(activePreset.canopy) : null),
+    [activePreset]
+  );
+
+  const solarResult = useMemo(() => {
+    if (!activePreset || !selectedDate) return null;
+    const instant = zonedDateTimeToUtc(
+      selectedDate,
+      minutesFromMidnight,
+      activePreset.timeZone,
+      activePreset.timezoneOffsetMinutes
+    );
+    return computeSolarAndShadows(activePreset, instant);
+  }, [activePreset, selectedDate, minutesFromMidnight]);
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <TopNav
@@ -127,9 +168,12 @@ export function EavesWorkspace() {
           className="relative flex-1 w-full overflow-hidden bg-[var(--bg-canvas)]"
         >
           <EavesMap
-            preset={presetState.snapshot}
+            preset={activePreset}
             presetLoading={presetLoading}
             presetError={presetState.error}
+            canopyGeoJson={canopyGeoJson}
+            shadowsGeoJson={solarResult?.shadows ?? null}
+            buildingsGeoJson={buildingsGeoJson}
           />
         </main>
       )}
