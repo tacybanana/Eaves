@@ -45,6 +45,7 @@ import {
   type AdvisorState,
 } from '@/components/map/ComparisonPanel';
 import { TimeSliderDock } from '@/components/map/TimeSliderDock';
+import type { BenchmarkScenario } from '@/data/benchmarkData';
 import { BenchmarkView } from '@/components/benchmark/BenchmarkView';
 import { ArchitectureView } from '@/components/architecture/ArchitectureView';
 
@@ -296,6 +297,18 @@ export function EavesWorkspace() {
     setIsPlaying((prev) => !prev);
   }, []);
 
+  const handleLoadScenario = useCallback((scenario: BenchmarkScenario) => {
+    setIsPlaying(false);
+    setSelectedPresetId(scenario.presetId);
+    setSelectedDate(scenario.dateIso);
+    setMinutesFromMidnight(scenario.minutesOfDay);
+    setHeatPenaltyWeight(scenario.heatPenaltyWeight);
+    setCustomEndpoints(null);
+    setAdvisorState(INITIAL_ADVISOR_STATE);
+    setMobilePanel('none');
+    setActiveTab('map');
+  }, []);
+
   const shadeFrame = useMemo(() => {
     if (
       !activePreset ||
@@ -510,7 +523,9 @@ export function EavesWorkspace() {
         </main>
       )}
 
-      {activeTab === 'benchmark' && <BenchmarkView />}
+      {activeTab === 'benchmark' && (
+        <BenchmarkView onLoadScenario={handleLoadScenario} />
+      )}
       {activeTab === 'architecture' && <ArchitectureView />}
     </div>
   );
