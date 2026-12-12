@@ -1,6 +1,6 @@
 # Eaves
 
-**Eaves** is a solar-shadow pedestrian routing and urban heat intervention map. Using a deterministic geometry and routing engine (`suncalc`, `@turf/turf`, and dual A* pathfinding over OpenStreetMap pedestrian networks), it projects real-time building shadows and tree canopies to compare the *Fastest Route* against the *Shadiest Route* across the day, while surfacing exposed sidewalk hotspots for structured AI-assisted urban shade recommendations.
+**Eaves** is a solar-shadow pedestrian routing and urban heat intervention map. Using a deterministic geometry and routing engine (`suncalc`, `@turf/turf`, and dual A* pathfinding over OpenStreetMap pedestrian networks), it projects real-time building shadows and tree canopies to compare the *Fastest Route* against the *Shadiest Route* across the day, while surfacing exposed sidewalk hotspots for structured urban shade recommendations.
 
 ## Stack
 
@@ -28,17 +28,25 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - `npm run start` — Start the production server
 - `npm run lint` — Run ESLint checks
 
-## Branch Strategy & Commit Convention
+## Branch Strategy
 
 - `dev` — Daily integration and staging branch
 - `exp/*` — Short-lived experiment branches (squash-merged back into `dev`)
 - `main` — Production branch
 
-All commits follow the scoped Conventional Commits format (`<type>(<scope>): <summary>`) defined in [AGENTS.md](./AGENTS.md).
+## Contributing
+
+- **Commit convention:** Use Conventional Commits in the form `<type>(<scope>): <summary>`:
+  - **Types:** `feat`, `fix`, `chore`, `refactor`, `perf`, `test`, `docs`, `style`, `build`
+  - **Scopes:** `fe`, `be`, `geo`, `ai`, `ci`, `qa`, `deps`, `docs`
+  - **Examples:**
+    - `feat(geo): add suncalc sun position wrapper`
+    - `feat(ai): add urban advisor zod schema`
+    - `test(qa): verify shadow direction at 09:00 and 16:00`
+- **Verification gate:** Run `npx tsc --noEmit` and `npm run build` before committing, and never push directly to `main`.
 
 ## Documentation
 
-- [PRD.md](./PRD.md) — Product requirements, deterministic vs AI boundaries, data schemas, and architecture
-- [DESIGN.md](./DESIGN.md) — Visual design system, MapLibre layer order, and `globals.css` tokens
-- [TASKS.md](./TASKS.md) — Phased execution task board and verification checklist
-- [AGENTS.md](./AGENTS.md) — Coding agent guardrails, commit rules, and verification gates
+- [docs/PRD.md](./docs/PRD.md) — Product requirements, deterministic vs AI boundaries, data schemas, and architecture
+- [docs/DESIGN.md](./docs/DESIGN.md) — Visual design system, MapLibre layer order, and `globals.css` tokens
+- [docs/TASKS.md](./docs/TASKS.md) — Phased execution task board and verification checklist
