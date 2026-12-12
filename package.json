@@ -9,7 +9,8 @@
     "lint": "eslint",
     "verify:shadows": "tsx scripts/verify-shadows.ts",
     "verify:routing": "tsx scripts/verify-routing.ts",
-    "verify:osm-area": "tsx scripts/verify-osm-area.ts"
+    "verify:osm-area": "tsx scripts/verify-osm-area.ts",
+    "benchmark": "tsx scripts/run-benchmarks.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
