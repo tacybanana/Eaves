@@ -14,6 +14,11 @@ import type { EdgeShadeProfile } from './shadeSampler';
  */
 export const WALKING_SPEED_METERS_PER_SECOND = 1.3;
 export const DEFAULT_HEAT_PENALTY_WEIGHT = 2.0;
+export const DEFAULT_HOTSPOT_COUNT = 5;
+export const DEFAULT_HOTSPOT_POI_RADIUS_METERS = 100;
+
+const DEG_TO_RAD = Math.PI / 180;
+const EARTH_RADIUS_METERS = 6_371_000;
 
 export interface DualRouteOptions {
   graph: PedestrianGraph;
@@ -229,6 +234,135 @@ function computeRouteMetrics(
   };
 }
 
+function formatPoiLabel(poi: PoiFeature): string {
+  const categoryLabel =
+    poi.category === 'bus_stop'
+      ? 'Bus Stop'
+      : poi.category === 'school'
+        ? 'School'
+        : 'Park';
+
+  if (poi.name.toLowerCase() === categoryLabel.toLowerCase()) {
+    return categoryLabel;
+  }
+  return `${poi.name} (${categoryLabel})`;
+}
+
+function distancePointToSegmentMeters(
+  pointCoord: [number, number],
+  segStart: [number, number],
+  segEnd: [number, number]
+): number {
+  const midLatRad = ((segStart[1] + segEnd[1]) * 0.5) * DEG_TO_RAD;
+  const metersPerDegLat = DEG_TO_RAD * EARTH_RADIUS_METERS;
+  const metersPerDegLng = metersPerDegLat * Math.cos(midLatRad);
+
+  const abx = (segEnd[0] - segStart[0]) * metersPerDegLng;
+  const aby = (segEnd[1] - segStart[1]) * metersPerDegLat;
+  const lenSq = abx * abx + aby * aby;
+
+  if (lenSq <= 0) {
+    return haversineMeters(pointCoord, segStart);
+  }
+
+  const apx = (pointCoord[0] - segStart[0]) * metersPerDegLng;
+  const apy = (pointCoord[1] - segStart[1]) * metersPerDegLat;
+  const t = clamp((apx * abx + apy * aby) / lenSq, 0, 1);
+
+  const closest: [number, number] = [
+    segStart[0] + (segEnd[0] - segStart[0]) * t,
+    segStart[1] + (segEnd[1] - segStart[1]) * t,
+  ];
+  return haversineMeters(pointCoord, closest);
+}
+
+function findNearbyPoiLabels(
+  edge: GraphEdge,
+  pois: PoiFeature[],
+  radiusMeters: number
+): string[] {
+  const matches: Array<{ label: string; distanceMeters: number }> = [];
+  const [segStart, segEnd] = edge.coordinates;
+
+  for (const poi of pois) {
+    const distanceMeters = distancePointToSegmentMeters(poi.coordinates, segStart, segEnd);
+    if (distanceMeters <= radiusMeters) {
+      matches.push({ label: formatPoiLabel(poi), distanceMeters });
+    }
+  }
+
+  matches.sort((a, b) => a.distanceMeters - b.distanceMeters);
+
+  const seen = new Set<string>();
+  const labels: string[] = [];
+  for (const match of matches) {
+    if (seen.has(match.label)) continue;
+    seen.add(match.label);
+    labels.push(match.label);
+  }
+  return labels;
+}
+
+export interface HotspotOptions {
+  maxHotspots?: number;
+  radiusMeters?: number;
+}
+
+/**
+ * Extract the top N most sun-exposed street segments along a route,
+ * ranked by unshaded exposure length (`lengthMeters * (1 - shadeRatio)`),
+ * and annotate each with nearby POIs within `radiusMeters` (default 100m).
+ */
+export function detectHotspotSegments(
+  routeEdges: GraphEdge[],
+  edgeShade: Map<string, EdgeShadeProfile>,
+  pois: PoiFeature[] = [],
+  options: HotspotOptions = {}
+): HotspotSegment[] {
+  const maxHotspots = options.maxHotspots ?? DEFAULT_HOTSPOT_COUNT;
+  const radiusMeters = options.radiusMeters ?? DEFAULT_HOTSPOT_POI_RADIUS_METERS;
+  if (maxHotspots <= 0 || routeEdges.length === 0) return [];
+
+  const uniqueEdges = new Map<string, GraphEdge>();
+  for (const edge of routeEdges) {
+    if (!uniqueEdges.has(edge.id)) {
+      uniqueEdges.set(edge.id, edge);
+    }
+  }
+
+  const ranked: Array<{
+    edge: GraphEdge;
+    shadeRatio: number;
+    sunExposedMeters: number;
+  }> = [];
+
+  for (const edge of uniqueEdges.values()) {
+    const shadeRatio = clamp(edgeShade.get(edge.id)?.shadeRatio ?? 0, 0, 1);
+    const sunExposedMeters = edge.lengthMeters * (1 - shadeRatio);
+    if (sunExposedMeters <= 0) continue;
+    ranked.push({ edge, shadeRatio, sunExposedMeters });
+  }
+
+  ranked.sort((a, b) => {
+    if (b.sunExposedMeters !== a.sunExposedMeters) {
+      return b.sunExposedMeters - a.sunExposedMeters;
+    }
+    if (a.shadeRatio !== b.shadeRatio) {
+      return a.shadeRatio - b.shadeRatio;
+    }
+    return a.edge.id.localeCompare(b.edge.id);
+  });
+
+  return ranked.slice(0, maxHotspots).map(({ edge, shadeRatio }) => ({
+    edgeId: edge.id,
+    streetName: edge.streetName,
+    coordinates: edge.coordinates.map(([lng, lat]) => [lng, lat] as [number, number]),
+    lengthMeters: round1(edge.lengthMeters),
+    shadeRatio: Math.round(shadeRatio * 1000) / 1000,
+    nearbyPois: findNearbyPoiLabels(edge, pois, radiusMeters),
+  }));
+}
+
 /**
  * Compute both Fastest (pure distance) and Shadiest (heat-penalized distance) pedestrian routes
  * using A* with an admissible Haversine heuristic, returning full comparison metrics.
@@ -242,6 +376,8 @@ export function computeDualRoutes(options: DualRouteOptions): RouteComparison {
     heatPenaltyWeight = DEFAULT_HEAT_PENALTY_WEIGHT,
     dataConfidencePct = 0,
     isDaylight = true,
+    pois = [],
+    hotspotRadiusMeters = DEFAULT_HOTSPOT_POI_RADIUS_METERS,
   } = options;
 
   if (!Number.isFinite(heatPenaltyWeight) || heatPenaltyWeight < 0) {
@@ -293,7 +429,10 @@ export function computeDualRoutes(options: DualRouteOptions): RouteComparison {
         )
       : 0;
 
-  const hotspots: HotspotSegment[] = [];
+  const hotspots = detectHotspotSegments(shadiestResult.edges, edgeShade, pois, {
+    maxHotspots: DEFAULT_HOTSPOT_COUNT,
+    radiusMeters: hotspotRadiusMeters,
+  });
   const computeTimeMs = round2(performance.now() - t0);
 
   return {
