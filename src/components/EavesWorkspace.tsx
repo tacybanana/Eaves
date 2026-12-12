@@ -20,6 +20,8 @@ import {
 import {
   DEFAULT_SOLAR_MINUTES,
   getTodayInTimeZone,
+  MAX_SOLAR_MINUTES,
+  MIN_SOLAR_MINUTES,
   zonedDateTimeToUtc,
 } from '@/lib/client/solarTime';
 import {
@@ -29,8 +31,10 @@ import {
   computeShadeAndRoutes,
   snapCoordinateToGraph,
 } from '@/lib/client/shadeEngine';
+import { useRafScheduledValue } from '@/hooks/useRafScheduledValue';
 import { TopNav, type WorkspaceTab } from '@/components/layout/TopNav';
 import type { ActivePinTarget } from '@/components/map/EavesMap';
+import { TimeSliderDock } from '@/components/map/TimeSliderDock';
 import { BenchmarkView } from '@/components/benchmark/BenchmarkView';
 import { ArchitectureView } from '@/components/architecture/ArchitectureView';
 
@@ -67,8 +71,11 @@ export function EavesWorkspace() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('map');
   const [selectedPresetId, setSelectedPresetId] =
     useState<PresetId>(DEFAULT_PRESET_ID);
-  const [minutesFromMidnight] = useState<number>(DEFAULT_SOLAR_MINUTES);
+  const [minutesFromMidnight, setMinutesFromMidnight] = useState<number>(
+    DEFAULT_SOLAR_MINUTES
+  );
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [heatPenaltyWeight] = useState<number>(DEFAULT_HEAT_PENALTY_WEIGHT);
   const [activePinTarget, setActivePinTarget] =
     useState<ActivePinTarget>('origin');
@@ -85,6 +92,8 @@ export function EavesWorkspace() {
     error: null,
   });
 
+  const committedMinutes = useRafScheduledValue(minutesFromMidnight);
+
   const presetMeta = getPresetMeta(selectedPresetId);
   const weatherLoading = weatherState.forPresetId !== selectedPresetId;
   const presetLoading = presetState.forPresetId !== selectedPresetId;
@@ -94,6 +103,16 @@ export function EavesWorkspace() {
       setSelectedDate(getTodayInTimeZone(presetMeta.timeZone));
     });
   }, [presetMeta.timeZone]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const intervalId = window.setInterval(() => {
+      setMinutesFromMidnight((prev) =>
+        prev + 10 > MAX_SOLAR_MINUTES ? MIN_SOLAR_MINUTES : prev + 10
+      );
+    }, 120);
+    return () => window.clearInterval(intervalId);
+  }, [isPlaying]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -206,6 +225,10 @@ export function EavesWorkspace() {
     [activePreset, pedestrianGraph, origin, destination, activePinTarget]
   );
 
+  const handleTogglePlay = useCallback(() => {
+    setIsPlaying((prev) => !prev);
+  }, []);
+
   const shadeFrame = useMemo(() => {
     if (
       !activePreset ||
@@ -218,7 +241,7 @@ export function EavesWorkspace() {
     }
     const instant = zonedDateTimeToUtc(
       selectedDate,
-      minutesFromMidnight,
+      committedMinutes,
       activePreset.timeZone,
       activePreset.timezoneOffsetMinutes
     );
@@ -234,7 +257,7 @@ export function EavesWorkspace() {
     activePreset,
     pedestrianGraph,
     selectedDate,
-    minutesFromMidnight,
+    committedMinutes,
     origin,
     destination,
     heatPenaltyWeight,
@@ -270,6 +293,17 @@ export function EavesWorkspace() {
             destination={destination}
             activePinTarget={activePinTarget}
             onMapClickCoordinate={handleMapClickCoordinate}
+          />
+
+          <TimeSliderDock
+            minutesFromMidnight={minutesFromMidnight}
+            onMinutesChange={setMinutesFromMidnight}
+            selectedDate={selectedDate ?? ''}
+            onDateChange={setSelectedDate}
+            timeZone={presetMeta.timeZone}
+            isPlaying={isPlaying}
+            onTogglePlay={handleTogglePlay}
+            solar={shadeFrame?.solar ?? null}
           />
         </main>
       )}
