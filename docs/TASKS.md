@@ -70,14 +70,14 @@ Use this file together with `docs/PRD.md` and `docs/DESIGN.md`. Complete one tas
 
 *Branch: `exp/maplibre-layers` (from `dev`) -> squash merge into `dev`*
 
-- [ ] Build `TopNav.tsx` (**Eaves** logo, 3 tabs: `Map Workspace`, `Benchmark & Validation`, `Architecture`, live UV/temperature indicator, GitHub link).
-- [ ] Build `EavesMap.tsx` with MapLibre GL JS following the layer order in `docs/DESIGN.md`:
-  - [ ] Tree/park canopy layer, building shadow polygon layer (reactive to time of day), 2.5D building extrusions, `Fastest Route` line (dashed orange), `Shadiest Route` line (solid green), and `Hotspots` highlight (red).
-  - [ ] Map click interaction to move Origin (A) and Destination (B) points.
-- [ ] Build `TimeSliderDock.tsx` (`06:00`–`18:00` slider, Play/Pause timelapse button, solar angle telemetry readout `AZ / ALT`, keyboard shortcuts `Space` and left/right arrows).
-- [ ] Build `ControlPanel.tsx` (3 1-Click Area Preset buttons, *Heat Avoidance Weight* slider, layer toggles).
-- [ ] Build `ComparisonPanel.tsx` (Fastest Route vs Shadiest Route comparison card, `Data Confidence %` badge, hotspot list, **`Generate Urban Shade Plan`** button with AI recommendation cards).
-- [ ] **Phase 4 Verification:** Scrub the Time Slider live; confirm shadows rotate smoothly, routes update automatically when shaded corridors shift, and zero console errors occur.
+- [x] Build `TopNav.tsx` (**Eaves** logo, 3 tabs: `Map Workspace`, `Benchmark & Validation`, `Architecture`, live UV/temperature indicator, GitHub link).
+- [x] Build `EavesMap.tsx` with MapLibre GL JS following the layer order in `docs/DESIGN.md`:
+  - [x] Tree/park canopy layer, building shadow polygon layer (reactive to time of day), 2.5D building extrusions, `Fastest Route` line (dashed orange), `Shadiest Route` line (solid green), and `Hotspots` highlight (red).
+  - [x] Map click interaction to move Origin (A) and Destination (B) points.
+- [x] Build `TimeSliderDock.tsx` (`06:00`–`18:00` slider, Play/Pause timelapse button, solar angle telemetry readout `AZ / ALT`, keyboard shortcuts `Space` and left/right arrows).
+- [x] Build `ControlPanel.tsx` (3 1-Click Area Preset buttons, *Heat Avoidance Weight* slider, layer toggles).
+- [x] Build `ComparisonPanel.tsx` (Fastest Route vs Shadiest Route comparison card, `Data Confidence %` badge, hotspot list, **`Generate Urban Shade Plan`** button with AI recommendation cards).
+- [x] **Phase 4 Verification:** Scrub the Time Slider live; confirm shadows rotate smoothly, routes update automatically when shaded corridors shift, and zero console errors occur.
 
 ---
 
