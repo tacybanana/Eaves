@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
 import { DEFAULT_HEAT_PENALTY_WEIGHT } from '@/lib/routing/astarRouter';
 import type { WeatherContext } from '@/types/eaves';
 import {
@@ -33,7 +34,11 @@ import {
 } from '@/lib/client/shadeEngine';
 import { useRafScheduledValue } from '@/hooks/useRafScheduledValue';
 import { TopNav, type WorkspaceTab } from '@/components/layout/TopNav';
-import type { ActivePinTarget } from '@/components/map/EavesMap';
+import type {
+  ActivePinTarget,
+  LayerVisibility,
+} from '@/components/map/EavesMap';
+import { ControlPanel } from '@/components/map/ControlPanel';
 import { TimeSliderDock } from '@/components/map/TimeSliderDock';
 import { BenchmarkView } from '@/components/benchmark/BenchmarkView';
 import { ArchitectureView } from '@/components/architecture/ArchitectureView';
@@ -76,7 +81,15 @@ export function EavesWorkspace() {
   );
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [heatPenaltyWeight] = useState<number>(DEFAULT_HEAT_PENALTY_WEIGHT);
+  const [heatPenaltyWeight, setHeatPenaltyWeight] = useState<number>(
+    DEFAULT_HEAT_PENALTY_WEIGHT
+  );
+  const [layerVisibility, setLayerVisibility] = useState<LayerVisibility>({
+    shadows: true,
+    canopy: true,
+    hotspots: true,
+  });
+  const [mobileControlsOpen, setMobileControlsOpen] = useState<boolean>(false);
   const [activePinTarget, setActivePinTarget] =
     useState<ActivePinTarget>('origin');
   const [customEndpoints, setCustomEndpoints] =
@@ -187,6 +200,11 @@ export function EavesWorkspace() {
     [activePreset]
   );
 
+  const hasCustomEndpoints =
+    customEndpoints !== null &&
+    activePreset !== null &&
+    customEndpoints.forPresetId === activePreset.id;
+
   const origin = useMemo<[number, number] | null>(() => {
     if (!activePreset) return null;
     if (customEndpoints && customEndpoints.forPresetId === activePreset.id) {
@@ -224,6 +242,17 @@ export function EavesWorkspace() {
     },
     [activePreset, pedestrianGraph, origin, destination, activePinTarget]
   );
+
+  const handleResetEndpoints = useCallback(() => {
+    setCustomEndpoints(null);
+  }, []);
+
+  const handleToggleLayer = useCallback((layer: keyof LayerVisibility) => {
+    setLayerVisibility((prev) => ({
+      ...prev,
+      [layer]: !prev[layer],
+    }));
+  }, []);
 
   const handleTogglePlay = useCallback(() => {
     setIsPlaying((prev) => !prev);
@@ -293,7 +322,37 @@ export function EavesWorkspace() {
             destination={destination}
             activePinTarget={activePinTarget}
             onMapClickCoordinate={handleMapClickCoordinate}
+            layerVisibility={layerVisibility}
           />
+
+          <div className="pointer-events-none absolute left-3 top-3 z-20 flex flex-col items-start gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileControlsOpen((prev) => !prev)}
+              aria-expanded={mobileControlsOpen}
+              className="eaves-panel pointer-events-auto inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] lg:hidden"
+            >
+              <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>Controls</span>
+            </button>
+
+            <div className={mobileControlsOpen ? 'block' : 'hidden lg:block'}>
+              <ControlPanel
+                selectedPresetId={selectedPresetId}
+                onSelectPreset={setSelectedPresetId}
+                origin={origin}
+                destination={destination}
+                activePinTarget={activePinTarget}
+                onSelectPinTarget={setActivePinTarget}
+                hasCustomEndpoints={hasCustomEndpoints}
+                onResetEndpoints={handleResetEndpoints}
+                heatPenaltyWeight={heatPenaltyWeight}
+                onHeatPenaltyWeightChange={setHeatPenaltyWeight}
+                layerVisibility={layerVisibility}
+                onToggleLayer={handleToggleLayer}
+              />
+            </div>
+          </div>
 
           <TimeSliderDock
             minutesFromMidnight={minutesFromMidnight}

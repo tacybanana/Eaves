@@ -449,7 +449,7 @@ export function EavesMap({
 
       instance.addControl(
         new maplibregl.NavigationControl({ visualizePitch: true }),
-        'top-right'
+        'top-left'
       );
 
       instance.on('style.load', () => {
@@ -645,7 +645,7 @@ export function EavesMap({
         className="h-full w-full"
       />
 
-      <div className="pointer-events-none absolute right-3 top-24 z-10 flex flex-col items-end gap-2">
+      <div className="pointer-events-none absolute left-3 top-3 z-10 hidden lg:left-[324px] lg:flex lg:flex-col lg:items-start lg:gap-2">
         <button
           type="button"
           onClick={handleResetCamera}
