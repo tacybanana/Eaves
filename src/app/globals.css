@@ -1,26 +1,126 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  /* Surface & Chrome (Architectural Light) */
+  --bg-canvas: #f8fafc;
+  --bg-panel: rgba(255, 255, 255, 0.94);
+  --bg-panel-solid: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --border-crisp: #cbd5e1;
+  --border-strong: #94a3b8;
+
+  /* Typography */
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+
+  /* Functional Solar & Shade Tokens */
+  --color-shade-route: #059669;
+  --color-shade-soft: #d1fae5;
+  --color-heat-route: #ea580c;
+  --color-heat-soft: #ffedd5;
+  --color-hotspot: #dc2626;
+  --color-umbra: #1e293b;
+  --color-solar-accent: #d97706;
+
+  /* Focus & Accessibility */
+  --focus-ring: #0f172a;
 }
 
+.dark {
+  --bg-canvas: #0b1120;
+  --bg-panel: rgba(15, 23, 42, 0.92);
+  --bg-panel-solid: #0f172a;
+  --bg-subtle: #1e293b;
+  --border-crisp: #334155;
+  --border-strong: #475569;
+
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --color-shade-route: #10b981;
+  --color-shade-soft: rgba(16, 185, 129, 0.16);
+  --color-heat-route: #f97316;
+  --color-heat-soft: rgba(249, 115, 22, 0.16);
+  --color-hotspot: #ef4444;
+  --color-umbra: #020617;
+  --color-solar-accent: #f59e0b;
+
+  --focus-ring: #38bdf8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Telemetry & Spatial Numbers */
+.font-telemetry {
+  font-family: var(--font-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp Floating CAD Panels */
+.eaves-panel {
+  background-color: var(--bg-panel);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-crisp);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+/* Precision Range Slider for Solar Time Dock */
+input[type="range"].solar-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    #334155 0%,
+    #f59e0b 25%,
+    #ea580c 50%,
+    #f59e0b 75%,
+    #334155 100%
+  );
+  outline: none;
+}
+
+input[type="range"].solar-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg-panel-solid);
+  border: 2.5px solid var(--text-primary);
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+/* Strict Keyboard Focus Ring */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* MapLibre Overrides */
+.maplibregl-ctrl-attrib {
+  font-size: 10px !important;
+  opacity: 0.75;
 }
