@@ -207,10 +207,11 @@ Eaves/
 │   │       └── interventionPrompt.ts     # Strict prompt + Zod schema for Urban Intervention Advisor
 │   ├── data/benchmarkData.ts
 │   └── types/eaves.ts
-├── AGENTS.md
-├── DESIGN.md
-├── PRD.md
-└── TASKS.md
+├── docs/
+│   ├── DESIGN.md
+│   ├── PRD.md
+│   └── TASKS.md
+└── README.md
 ```
 
 ---

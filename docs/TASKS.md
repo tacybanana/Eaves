@@ -1,15 +1,15 @@
 # TASKS.md — Eaves Execution Task Board (Structured by Phase)
 
-Use this file together with `AGENTS.md`, `PRD.md`, and `DESIGN.md`. Complete one task per session and check it off only after verification passes (`npx tsc --noEmit` + functional tests).
+Use this file together with `docs/PRD.md` and `docs/DESIGN.md`. Complete one task per session and check it off only after verification passes (`npx tsc --noEmit` + functional tests).
 
 ---
 
 ## Phase 0: Repository Setup & Project Foundation
 
 - [x] Initialize Next.js project (App Router, TypeScript, Tailwind CSS) and install core dependencies: `maplibre-gl`, `@turf/turf`, `suncalc`, `@types/suncalc`, `zod`, `lucide-react`, `@google/genai`.
-- [ ] Setup `dev` & `main` branches: `dev` created; push of `dev` pending; `main` has no commits yet (to be decided).
+- [ ] Setup `dev` & `main` branches: `dev` created and pushed to `origin/dev`; `main` has no commits yet (to be decided).
 - [x] Copy complete data type contracts into `src/types/eaves.ts`.
-- [x] Apply design system and CSS variables from `DESIGN.md` to `src/app/globals.css` and `src/app/layout.tsx` (load sans & mono fonts).
+- [x] Apply design system and CSS variables from `docs/DESIGN.md` to `src/app/globals.css` and `src/app/layout.tsx` (load sans & mono fonts).
 - [x] Phase 0 scaffold commits on `dev`:
   - `e3fcfeb` — `chore(fe): init next.js app router with typescript and tailwind`
   - `fb80747` — `chore(deps): add maplibre-gl, turf, suncalc, zod, lucide-react and genai`
@@ -71,7 +71,7 @@ Use this file together with `AGENTS.md`, `PRD.md`, and `DESIGN.md`. Complete one
 *Branch: `exp/maplibre-layers` (from `dev`) -> squash merge into `dev`*
 
 - [ ] Build `TopNav.tsx` (**Eaves** logo, 3 tabs: `Map Workspace`, `Benchmark & Validation`, `Architecture`, live UV/temperature indicator, GitHub link).
-- [ ] Build `EavesMap.tsx` with MapLibre GL JS following the layer order in `DESIGN.md`:
+- [ ] Build `EavesMap.tsx` with MapLibre GL JS following the layer order in `docs/DESIGN.md`:
   - [ ] Tree/park canopy layer, building shadow polygon layer (reactive to time of day), 2.5D building extrusions, `Fastest Route` line (dashed orange), `Shadiest Route` line (solid green), and `Hotspots` highlight (red).
   - [ ] Map click interaction to move Origin (A) and Destination (B) points.
 - [ ] Build `TimeSliderDock.tsx` (`06:00`–`18:00` slider, Play/Pause timelapse button, solar angle telemetry readout `AZ / ALT`, keyboard shortcuts `Space` and left/right arrows).
