@@ -17,7 +17,7 @@ const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
 };
 
-// ponytail: in-memory, per server instance. Move limiter and cache to a shared
+// Note: in-memory, per server instance. Move limiter and cache to a shared
 // store (e.g. Redis) if the app runs on many instances and quota matters.
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 10;
@@ -114,7 +114,6 @@ async function loadArea(key: string, bbox: OsmBbox): Promise<CachedArea> {
     return entry;
   } finally {
     upstreamInFlight--;
-    pendingAreas.delete(key);
   }
 }
 
@@ -204,7 +203,11 @@ export async function GET(request: NextRequest) {
             BUSY_RETRY_AFTER_SECONDS
           );
         }
-        pending = loadArea(cacheKey, bboxFromCenterRadius(lat, lng, radius));
+        // .finally runs as a microtask, so cleanup always happens after the set below,
+        // even if loadArea rejects before its first await.
+        pending = loadArea(cacheKey, bboxFromCenterRadius(lat, lng, radius)).finally(
+          () => pendingAreas.delete(cacheKey)
+        );
         pendingAreas.set(cacheKey, pending);
       }
       entry = await pending;
