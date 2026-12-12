@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "verify:shadows": "tsx scripts/verify-shadows.ts",
-    "verify:routing": "tsx scripts/verify-routing.ts"
+    "verify:routing": "tsx scripts/verify-routing.ts",
+    "verify:osm-area": "tsx scripts/verify-osm-area.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
