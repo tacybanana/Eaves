@@ -12,6 +12,7 @@ interface PresetSpec {
   name: string;
   city: string;
   timezoneOffsetMinutes: number;
+  timeZone: string;
   center: { lat: number; lng: number };
   bbox: { south: number; west: number; north: number; east: number };
   outputFile: string;
@@ -22,6 +23,7 @@ export interface PresetSnapshot extends ParsedOsmArea {
   name: string;
   city: string;
   timezoneOffsetMinutes: number;
+  timeZone: string;
   center: { lat: number; lng: number };
   bbox: { south: number; west: number; north: number; east: number };
   defaultRoute: {
@@ -38,6 +40,7 @@ const PRESETS: PresetSpec[] = [
     name: 'Singapore CBD / Marina',
     city: 'Singapore',
     timezoneOffsetMinutes: 480,
+    timeZone: 'Asia/Singapore',
     center: { lat: 1.281, lng: 103.852 },
     bbox: { south: 1.2783, west: 103.8493, north: 1.2837, east: 103.8547 },
     outputFile: 'public/presets/singapore-cbd.json',
@@ -47,6 +50,7 @@ const PRESETS: PresetSpec[] = [
     name: 'Tokyo Shinjuku',
     city: 'Tokyo',
     timezoneOffsetMinutes: 540,
+    timeZone: 'Asia/Tokyo',
     center: { lat: 35.691, lng: 139.696 },
     bbox: { south: 35.6883, west: 139.6927, north: 35.6937, east: 139.6993 },
     outputFile: 'public/presets/tokyo-shinjuku.json',
@@ -56,6 +60,7 @@ const PRESETS: PresetSpec[] = [
     name: 'Manhattan Midtown',
     city: 'New York',
     timezoneOffsetMinutes: -240,
+    timeZone: 'America/New_York',
     center: { lat: 40.7536, lng: -73.9832 },
     bbox: { south: 40.7509, west: -73.9868, north: 40.7563, east: -73.9796 },
     outputFile: 'public/presets/manhattan-midtown.json',
@@ -260,6 +265,7 @@ async function main(): Promise<void> {
       name: preset.name,
       city: preset.city,
       timezoneOffsetMinutes: preset.timezoneOffsetMinutes,
+      timeZone: preset.timeZone,
       center: preset.center,
       bbox: preset.bbox,
       defaultRoute,
