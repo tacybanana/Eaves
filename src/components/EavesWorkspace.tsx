@@ -8,9 +8,9 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { BarChart3, SlidersHorizontal } from 'lucide-react';
 import { DEFAULT_HEAT_PENALTY_WEIGHT } from '@/lib/routing/astarRouter';
-import type { WeatherContext } from '@/types/eaves';
+import type { UrbanInterventionPlan, WeatherContext } from '@/types/eaves';
 import {
   DEFAULT_PRESET_ID,
   getPresetMeta,
@@ -39,6 +39,10 @@ import type {
   LayerVisibility,
 } from '@/components/map/EavesMap';
 import { ControlPanel } from '@/components/map/ControlPanel';
+import {
+  ComparisonPanel,
+  type AdvisorState,
+} from '@/components/map/ComparisonPanel';
 import { TimeSliderDock } from '@/components/map/TimeSliderDock';
 import { BenchmarkView } from '@/components/benchmark/BenchmarkView';
 import { ArchitectureView } from '@/components/architecture/ArchitectureView';
@@ -72,6 +76,13 @@ interface RouteEndpoints {
   destination: [number, number];
 }
 
+const INITIAL_ADVISOR_STATE: AdvisorState = {
+  loading: false,
+  error: null,
+  isUnavailable503: false,
+  plan: null,
+};
+
 export function EavesWorkspace() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('map');
   const [selectedPresetId, setSelectedPresetId] =
@@ -89,11 +100,15 @@ export function EavesWorkspace() {
     canopy: true,
     hotspots: true,
   });
-  const [mobileControlsOpen, setMobileControlsOpen] = useState<boolean>(false);
+  const [mobilePanel, setMobilePanel] = useState<'none' | 'controls' | 'compare'>(
+    'none'
+  );
   const [activePinTarget, setActivePinTarget] =
     useState<ActivePinTarget>('origin');
   const [customEndpoints, setCustomEndpoints] =
     useState<RouteEndpoints | null>(null);
+  const [advisorState, setAdvisorState] =
+    useState<AdvisorState>(INITIAL_ADVISOR_STATE);
 
   const [weatherState, setWeatherState] = useState<WeatherState>({
     forPresetId: null,
@@ -221,6 +236,11 @@ export function EavesWorkspace() {
     return activePreset.defaultRoute.destination;
   }, [activePreset, customEndpoints]);
 
+  const handleSelectPreset = useCallback((nextId: PresetId) => {
+    setSelectedPresetId(nextId);
+    setAdvisorState(INITIAL_ADVISOR_STATE);
+  }, []);
+
   const handleMapClickCoordinate = useCallback(
     (coord: [number, number]) => {
       if (!activePreset || !pedestrianGraph || !origin || !destination) return;
@@ -236,6 +256,7 @@ export function EavesWorkspace() {
         origin: nextOrigin,
         destination: nextDestination,
       });
+      setAdvisorState(INITIAL_ADVISOR_STATE);
       setActivePinTarget((prev) =>
         prev === 'origin' ? 'destination' : 'origin'
       );
@@ -245,6 +266,7 @@ export function EavesWorkspace() {
 
   const handleResetEndpoints = useCallback(() => {
     setCustomEndpoints(null);
+    setAdvisorState(INITIAL_ADVISOR_STATE);
   }, []);
 
   const handleToggleLayer = useCallback((layer: keyof LayerVisibility) => {
@@ -292,13 +314,79 @@ export function EavesWorkspace() {
     heatPenaltyWeight,
   ]);
 
+  const handleGeneratePlan = useCallback(async () => {
+    if (!shadeFrame || shadeFrame.comparison.hotspots.length === 0) return;
+
+    const weatherPayload: WeatherContext = weatherState.data ?? {
+      temperatureC: 30,
+      apparentTempC: 34,
+      uvIndex: 7,
+      cloudCoverPct: 35,
+      timestampIso: new Date().toISOString(),
+      isFallback: true,
+    };
+
+    setAdvisorState({
+      loading: true,
+      error: null,
+      isUnavailable503: false,
+      plan: null,
+    });
+
+    try {
+      const response = await fetch('/api/analyze-corridor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          hotspots: shadeFrame.comparison.hotspots,
+          weather: weatherPayload,
+        }),
+      });
+
+      const body = (await response.json().catch(() => null)) as
+        | UrbanInterventionPlan
+        | { error?: string }
+        | null;
+
+      if (!response.ok) {
+        const message =
+          body && 'error' in body && typeof body.error === 'string'
+            ? body.error
+            : `Advisor returned HTTP ${response.status}.`;
+        setAdvisorState({
+          loading: false,
+          error: message,
+          isUnavailable503: response.status === 503,
+          plan: null,
+        });
+        return;
+      }
+
+      setAdvisorState({
+        loading: false,
+        error: null,
+        isUnavailable503: false,
+        plan: body as UrbanInterventionPlan,
+      });
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Network error calling advisor.';
+      setAdvisorState({
+        loading: false,
+        error: message,
+        isUnavailable503: false,
+        plan: null,
+      });
+    }
+  }, [shadeFrame, weatherState.data]);
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <TopNav
         activeTab={activeTab}
         onTabChange={setActiveTab}
         selectedPresetId={selectedPresetId}
-        onSelectPreset={setSelectedPresetId}
+        onSelectPreset={handleSelectPreset}
         weather={weatherState.data}
         weatherLoading={weatherLoading}
       />
@@ -325,21 +413,30 @@ export function EavesWorkspace() {
             layerVisibility={layerVisibility}
           />
 
+          {/* Left Control Panel (desktop always visible, mobile drawer toggle) */}
           <div className="pointer-events-none absolute left-3 top-3 z-20 flex flex-col items-start gap-2">
             <button
               type="button"
-              onClick={() => setMobileControlsOpen((prev) => !prev)}
-              aria-expanded={mobileControlsOpen}
+              onClick={() =>
+                setMobilePanel((prev) =>
+                  prev === 'controls' ? 'none' : 'controls'
+                )
+              }
+              aria-expanded={mobilePanel === 'controls'}
               className="eaves-panel pointer-events-auto inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] lg:hidden"
             >
               <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Controls</span>
             </button>
 
-            <div className={mobileControlsOpen ? 'block' : 'hidden lg:block'}>
+            <div
+              className={
+                mobilePanel === 'controls' ? 'block' : 'hidden lg:block'
+              }
+            >
               <ControlPanel
                 selectedPresetId={selectedPresetId}
-                onSelectPreset={setSelectedPresetId}
+                onSelectPreset={handleSelectPreset}
                 origin={origin}
                 destination={destination}
                 activePinTarget={activePinTarget}
@@ -350,6 +447,36 @@ export function EavesWorkspace() {
                 onHeatPenaltyWeightChange={setHeatPenaltyWeight}
                 layerVisibility={layerVisibility}
                 onToggleLayer={handleToggleLayer}
+              />
+            </div>
+          </div>
+
+          {/* Right Comparison & Advisor Panel */}
+          <div className="pointer-events-none absolute right-3 top-3 z-20 flex flex-col items-end gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setMobilePanel((prev) =>
+                  prev === 'compare' ? 'none' : 'compare'
+                )
+              }
+              aria-expanded={mobilePanel === 'compare'}
+              className="eaves-panel pointer-events-auto inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] lg:hidden"
+            >
+              <BarChart3 aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>Compare</span>
+            </button>
+
+            <div
+              className={
+                mobilePanel === 'compare' ? 'block' : 'hidden lg:block'
+              }
+            >
+              <ComparisonPanel
+                comparison={shadeFrame?.comparison ?? null}
+                totalComputeMs={shadeFrame?.timings.totalMs ?? null}
+                advisor={advisorState}
+                onGeneratePlan={handleGeneratePlan}
               />
             </div>
           </div>
