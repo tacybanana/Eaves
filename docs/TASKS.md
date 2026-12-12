@@ -40,17 +40,17 @@ Use this file together with `docs/PRD.md` and `docs/DESIGN.md`. Complete one tas
 
 *Branch: `exp/astar-shade-routing` (from `dev`) -> squash merge into `dev`*
 
-- [ ] Build `src/lib/routing/graphBuilder.ts` to convert OSM street networks into a *node-edge* graph with accurate Haversine distances and user coordinate *snapping* to the nearest node.
-- [ ] Build `src/lib/routing/shadeSampler.ts`:
-  - [ ] Subdivide each edge into sample points every 5 meters.
-  - [ ] Test point containment in building shadow polygons and tree canopy polygons (optimize with *bounding box pre-check* to stay fast in the browser).
-  - [ ] Return `shadeRatio`, `buildingShadeRatio`, and `canopyShadeRatio` per edge.
-- [ ] Build `src/lib/routing/astarRouter.ts`:
-  - [ ] Run A* for the Fastest Route (`fastest`, pure distance weight).
-  - [ ] Run A* for the Shadiest Route (`shadiest`, weight `length * (1 + heatPenaltyWeight * (1 - shadeRatio))`).
-  - [ ] Compute complete `RouteComparison` (`ShadeMetrics`, `tradeoff`, `computeTimeMs`).
-  - [ ] Extract top 5 most sun-exposed `HotspotSegment[]` along the route.
-- [ ] **Phase 2 Verification:** Run A -> B route tests on a preset at `10:00` vs `15:00`; confirm the Shadiest Route achieves higher `shadeCoveragePct` than the Fastest Route and measure routing time clearly.
+- [x] Build `src/lib/routing/graphBuilder.ts` to convert OSM street networks into a *node-edge* graph with accurate Haversine distances and user coordinate *snapping* to the nearest node.
+- [x] Build `src/lib/routing/shadeSampler.ts`:
+  - [x] Subdivide each edge into sample points every 5 meters.
+  - [x] Test point containment in building shadow polygons and tree canopy polygons (optimize with *bounding box pre-check* to stay fast in the browser).
+  - [x] Return `shadeRatio`, `buildingShadeRatio`, and `canopyShadeRatio` per edge.
+- [x] Build `src/lib/routing/astarRouter.ts`:
+  - [x] Run A* for the Fastest Route (`fastest`, pure distance weight).
+  - [x] Run A* for the Shadiest Route (`shadiest`, weight `length * (1 + heatPenaltyWeight * (1 - shadeRatio))`).
+  - [x] Compute complete `RouteComparison` (`ShadeMetrics`, `tradeoff`, `computeTimeMs`).
+  - [x] Extract top 5 most sun-exposed `HotspotSegment[]` along the route.
+- [x] **Phase 2 Verification:** Run A -> B route tests on a preset at `10:00` vs `15:00`; confirm the Shadiest Route achieves higher `shadeCoveragePct` than the Fastest Route and measure routing time clearly.
 
 ---
 
