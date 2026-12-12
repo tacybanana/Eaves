@@ -18,7 +18,11 @@ export const metadata: Metadata = {
     "Solar-shadow pedestrian routing and urban heat intervention map.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
     <html
       lang="en"
