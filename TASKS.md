@@ -7,7 +7,7 @@ Gunakan file ini bersama `AGENTS.md`, `PRD.md`, dan `DESIGN.md`. Selesaikan satu
 ## Fase 0: Setup Repositori & Pondasi Proyek
 
 - [x] Init proyek Next.js (App Router, TypeScript, Tailwind CSS) dan install dependensi inti: `maplibre-gl`, `@turf/turf`, `suncalc`, `@types/suncalc`, `zod`, `lucide-react`, `@google/genai`.
-- [x] Setup branch `dev` lokal (`git checkout -b dev`; branch `main` dan push ke `origin` menunggu rilis).
+- [ ] Setup branch `dev` & `main`: `dev` sudah dibuat; push `dev` tertunda; `main` belum memiliki commit (akan ditentukan).
 - [x] Salin kontrak tipe data lengkap ke `src/types/eaves.ts`.
 - [x] Terapkan sistem desain dan CSS variables dari `DESIGN.md` ke `src/app/globals.css` dan `src/app/layout.tsx` (load font sans & mono).
 - [x] Commit scaffold Fase 0 di `dev`:

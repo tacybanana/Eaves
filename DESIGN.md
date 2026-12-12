@@ -48,6 +48,11 @@ Salin langsung spesifikasi berikut ke `src/app/globals.css`:
 ```css
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
 :root {
   /* Surface & Chrome (Architectural Light) */
   --bg-canvas: #f8fafc;
