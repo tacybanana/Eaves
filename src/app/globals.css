@@ -122,5 +122,12 @@ input[type="range"].solar-slider::-webkit-slider-thumb {
 /* MapLibre Overrides */
 .maplibregl-ctrl-attrib {
   font-size: 10px !important;
-  opacity: 0.75;
+  opacity: 0.85;
+}
+
+@media (min-width: 1024px) {
+  .maplibregl-ctrl-top-left {
+    left: 312px !important;
+    top: 72px !important;
+  }
 }
