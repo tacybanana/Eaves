@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Eaves
+
+**Eaves** is a solar-shadow pedestrian routing and urban heat intervention map. Using a deterministic geometry and routing engine (`suncalc`, `@turf/turf`, and dual A* pathfinding over OpenStreetMap pedestrian networks), it projects real-time building shadows and tree canopies to compare the *Fastest Route* against the *Shadiest Route* across the day, while surfacing exposed sidewalk hotspots for structured AI-assisted urban shade recommendations.
+
+## Stack
+
+- **Framework:** Next.js (App Router), React, TypeScript
+- **Styling & Icons:** Tailwind CSS v4, Lucide Icons (`lucide-react`)
+- **Map & Geometry:** MapLibre GL JS (`maplibre-gl`), `@turf/turf`, `suncalc`
+- **AI & Validation:** Gemini API (`@google/genai`), `zod`
+- **Data Sources:** OpenStreetMap (Overpass API + local presets), Open-Meteo API
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> **Environment note:** `GEMINI_API_KEY` will be required starting in Phase 3 for the `/api/analyze-corridor` Urban Intervention Advisor endpoint.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+- `npm run dev` — Start the Next.js development server
+- `npm run build` — Create an optimized production build
+- `npm run start` — Start the production server
+- `npm run lint` — Run ESLint checks
 
-To learn more about Next.js, take a look at the following resources:
+## Branch Strategy & Commit Convention
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `dev` — Daily integration and staging branch
+- `exp/*` — Short-lived experiment branches (squash-merged back into `dev`)
+- `main` — Production branch
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+All commits follow the scoped Conventional Commits format (`<type>(<scope>): <summary>`) defined in [AGENTS.md](./AGENTS.md).
 
-## Deploy on Vercel
+## Documentation
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [PRD.md](./PRD.md) — Product requirements, deterministic vs AI boundaries, data schemas, and architecture
+- [DESIGN.md](./DESIGN.md) — Visual design system, MapLibre layer order, and `globals.css` tokens
+- [TASKS.md](./TASKS.md) — Phased execution task board and verification checklist
+- [AGENTS.md](./AGENTS.md) — Coding agent guardrails, commit rules, and verification gates
