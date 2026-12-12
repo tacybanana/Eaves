@@ -85,9 +85,9 @@ Use this file together with `docs/PRD.md` and `docs/DESIGN.md`. Complete one tas
 
 *Branch: `dev` -> `main` (Tag `v1.0.0`)*
 
-- [ ] Run real measurements across all 3 area presets at 3 different times (9 test scenarios total, including at least 1 honest case where *shade gain* = 0% or both routes are identical) and store results in `src/data/benchmarkData.ts`.
-- [ ] Build `BenchmarkView.tsx` (metrics table for projection latency, A* latency, *shade gain*, *Data Confidence*, and a **`Load Scenario on Map`** button on each row).
-- [ ] Build `ArchitectureView.tsx` (diagram separating the Deterministic Geometry Engine vs Urban Intervention Advisor, shadow projection formula, and honest limitations regarding OSM building height tag coverage).
-- [ ] Test the entire application in an *Incognito* window (zero-login flow, all presets, Urban Intervention Advisor, keyboard navigation).
+- [x] Run real measurements across all 3 area presets at 3 different times (9 test scenarios total, including at least 1 honest case where *shade gain* = 0% or both routes are identical) and store results in `src/data/benchmarkData.ts`.
+- [x] Build `BenchmarkView.tsx` (metrics table for projection latency, A* latency, *shade gain*, *Data Confidence*, and a **`Load Scenario on Map`** button on each row).
+- [x] Build `ArchitectureView.tsx` (diagram separating the Deterministic Geometry Engine vs Urban Intervention Advisor, shadow projection formula, and honest limitations regarding OSM building height tag coverage).
+- [x] Test the entire application in an *Incognito* window (zero-login flow, all presets, Urban Intervention Advisor, keyboard navigation).
 - [ ] Merge `dev` into `main`, deploy to Vercel Production, and create tag `v1.0.0`.
-- [ ] Complete `README.md` (architecture, local setup, benchmark table, and OSM/Open-Meteo data sources).
+- [x] Complete `README.md` (architecture, local setup, benchmark table, and OSM/Open-Meteo data sources).
