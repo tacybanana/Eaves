@@ -23,7 +23,7 @@ function normalizeDegrees(deg: number): number {
  * - `SolarPosition.azimuthRad` uses the same North-clockwise compass convention in radians
  *   (0 = N, PI/2 = E, PI = S, 3*PI/2 = W), so `sin(azimuthRad)` is East and `cos(azimuthRad)`
  *   is North.
- * - `isDaylight` is `true` when the sun's apparent altitude is strictly above the horizon (`> 0°`).
+ * - `isDaylight` is `true` when the sun's apparent altitude is strictly above the horizon (`> 0 deg`).
  */
 export function getSolarPosition(date: Date, lat: number, lng: number): SolarPosition {
   const raw = getPosition(date, lat, lng);

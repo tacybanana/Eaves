@@ -3,7 +3,7 @@ import type { BuildingFeature, SolarPosition } from '@/types/eaves';
 
 /**
  * Maximum ratio of horizontal shadow length to building height (`H * 4`)
- * to prevent infinite shadow polygons when solar altitude approaches 0°.
+ * to prevent infinite shadow polygons when solar altitude approaches 0 deg.
  */
 export const MAX_SHADOW_LENGTH_MULTIPLIER = 4;
 
@@ -54,7 +54,7 @@ export function computeShadowOffset(
   const shadowLengthMeters = Math.min(rawLength, heightMeters * MAX_SHADOW_LENGTH_MULTIPLIER);
 
   // SolarPosition.azimuthDeg/azimuthRad are clockwise from North (0=N, 90=E, 180=S, 270=W).
-  // Shadow falls in the exact opposite compass direction (+180°).
+  // Shadow falls in the exact opposite compass direction (+180 deg).
   const shadowBearingDeg = normalizeDegrees(solar.azimuthDeg + 180);
   const eastOffsetMeters = -Math.sin(solar.azimuthRad) * shadowLengthMeters;
   const northOffsetMeters = -Math.cos(solar.azimuthRad) * shadowLengthMeters;
