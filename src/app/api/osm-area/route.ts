@@ -214,6 +214,8 @@ export async function GET(request: NextRequest) {
       {
         bbox: entry.bbox,
         center: { lat, lng },
+        // Live fetches have no offline IANA lookup, so timeZone is always null here.
+        // Clients fall back to the preset or browser time zone, or a longitude-based offset estimate.
         timeZone: null as string | null,
         attribution: OSM_ATTRIBUTION,
         fetchedAt: entry.fetchedAt,
