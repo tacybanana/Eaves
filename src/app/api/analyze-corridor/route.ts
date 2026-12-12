@@ -3,14 +3,34 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   analyzeCorridorRequestSchema,
   buildInterventionUserPrompt,
+  GENERIC_UPSTREAM_PLAN_ERROR,
   INTERVENTION_SYSTEM_PROMPT,
   urbanInterventionPlanResponseSchema,
-  urbanInterventionPlanSchema,
-  validateInterventionPlanReferences,
+  validateModelInterventionResponse,
 } from "@/lib/ai/interventionPrompt";
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 const MAX_REQUEST_BYTES = 64 * 1024;
+const GEMINI_TIMEOUT_MS = 20_000;
+
+function getSafeGeminiErrorMeta(error: unknown): {
+  name: string;
+  status?: number;
+} {
+  if (error && typeof error === "object") {
+    const record = error as { name?: unknown; status?: unknown };
+    const name =
+      typeof record.name === "string" && record.name.length > 0
+        ? record.name
+        : "UnknownError";
+    const status =
+      typeof record.status === "number" && Number.isFinite(record.status)
+        ? record.status
+        : undefined;
+    return status !== undefined ? { name, status } : { name };
+  }
+  return { name: "UnknownError" };
+}
 
 type ReadJsonResult =
   | { ok: true; data: unknown }
@@ -144,6 +164,15 @@ export async function POST(request: NextRequest) {
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
   const ai = new GoogleGenAI({ apiKey });
 
+  const abortController = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    abortController.abort();
+  }, GEMINI_TIMEOUT_MS);
+  const onClientAbort = () => abortController.abort();
+  request.signal.addEventListener("abort", onClientAbort, { once: true });
+
   let responseText: string | undefined;
   try {
     const response = await ai.models.generateContent({
@@ -154,71 +183,68 @@ export async function POST(request: NextRequest) {
         responseMimeType: "application/json",
         responseSchema: urbanInterventionPlanResponseSchema,
         temperature: 0.2,
+        abortSignal: abortController.signal,
       },
     });
     responseText = response.text;
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to generate intervention plan from Gemini API." },
-      { status: 502 }
-    );
-  }
-
-  if (!responseText) {
-    return NextResponse.json(
-      { error: "Model returned an empty response." },
-      { status: 502 }
-    );
-  }
-
-  let parsedPlanJson: unknown;
-  try {
-    parsedPlanJson = JSON.parse(responseText);
-  } catch {
-    return NextResponse.json(
-      { error: "Model output was not valid JSON." },
-      { status: 502 }
-    );
-  }
-
-  const validatedPlan = urbanInterventionPlanSchema.safeParse(parsedPlanJson);
-  if (!validatedPlan.success) {
-    return NextResponse.json(
-      {
-        error: "Model output failed UrbanInterventionPlan schema validation.",
-        issues: validatedPlan.error.issues.map((issue) => ({
-          path: issue.path.join("."),
-          message: issue.message,
-        })),
-      },
-      { status: 502 }
-    );
-  }
-
-  const referenceValidation = validateInterventionPlanReferences(
-    validatedPlan.data,
-    parsedBody.data.hotspots
-  );
-  if (!referenceValidation.ok) {
-    if (referenceValidation.reason === "unknown_edge_id") {
+  } catch (error) {
+    if (timedOut) {
+      console.error("[analyze-corridor] Gemini request timed out", {
+        name: "TimeoutError",
+      });
       return NextResponse.json(
-        {
-          error:
-            "Model output referenced unknown edgeId values not present in the input hotspots.",
-          unknownEdgeIds: referenceValidation.unknownEdgeIds,
-        },
-        { status: 502 }
+        { error: "Upstream advisor request timed out." },
+        { status: 504 }
       );
     }
 
+    console.error(
+      "[analyze-corridor] Gemini request failed",
+      getSafeGeminiErrorMeta(error)
+    );
     return NextResponse.json(
-      {
-        error:
-          "Model output targetStreet did not match the streetName for its hotspot edgeId.",
-      },
+      { error: "Failed to generate intervention plan from upstream advisor." },
+      { status: 502 }
+    );
+  } finally {
+    clearTimeout(timeoutId);
+    request.signal.removeEventListener("abort", onClientAbort);
+  }
+
+  const validation = validateModelInterventionResponse(
+    responseText,
+    parsedBody.data.hotspots
+  );
+  if (!validation.ok) {
+    switch (validation.reason) {
+      case "empty_response":
+        console.error("[analyze-corridor] Upstream advisor returned empty text");
+        break;
+      case "invalid_json":
+        console.error("[analyze-corridor] Upstream advisor returned invalid JSON");
+        break;
+      case "schema_validation":
+        console.error("[analyze-corridor] Upstream advisor schema validation failed", {
+          issues: validation.issues,
+        });
+        break;
+      case "unknown_edge_id":
+        console.error("[analyze-corridor] Upstream advisor returned unknown edgeIds", {
+          unknownEdgeIds: validation.unknownEdgeIds,
+        });
+        break;
+      case "street_mismatch":
+        console.error("[analyze-corridor] Upstream advisor targetStreet mismatch", {
+          mismatches: validation.mismatches,
+        });
+        break;
+    }
+
+    return NextResponse.json(
+      { error: GENERIC_UPSTREAM_PLAN_ERROR },
       { status: 502 }
     );
   }
 
-  return NextResponse.json(referenceValidation.plan, { status: 200 });
+  return NextResponse.json(validation.plan, { status: 200 });
 }

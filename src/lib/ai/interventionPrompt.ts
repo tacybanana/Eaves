@@ -232,3 +232,46 @@ export function validateInterventionPlanReferences(
 
   return { ok: true, plan };
 }
+
+export const GENERIC_UPSTREAM_PLAN_ERROR =
+  "Upstream advisor returned an invalid intervention plan.";
+
+export type ModelInterventionValidationResult =
+  | { ok: true; plan: UrbanInterventionPlan }
+  | { ok: false; reason: "empty_response" | "invalid_json" }
+  | {
+      ok: false;
+      reason: "schema_validation";
+      issues: Array<{ path: string; message: string }>;
+    }
+  | Exclude<PlanReferenceValidationResult, { ok: true }>;
+
+export function validateModelInterventionResponse(
+  responseText: string | undefined,
+  hotspots: HotspotSegment[]
+): ModelInterventionValidationResult {
+  if (!responseText) {
+    return { ok: false, reason: "empty_response" };
+  }
+
+  let parsedPlanJson: unknown;
+  try {
+    parsedPlanJson = JSON.parse(responseText);
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+
+  const validatedPlan = urbanInterventionPlanSchema.safeParse(parsedPlanJson);
+  if (!validatedPlan.success) {
+    return {
+      ok: false,
+      reason: "schema_validation",
+      issues: validatedPlan.error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    };
+  }
+
+  return validateInterventionPlanReferences(validatedPlan.data, hotspots);
+}
