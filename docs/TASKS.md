@@ -22,17 +22,17 @@ Use this file together with `docs/PRD.md` and `docs/DESIGN.md`. Complete one tas
 
 *Branch: `exp/shadow-projection` (from `dev`) -> squash merge into `dev`*
 
-- [ ] Build `src/lib/osm/osmParser.ts`:
-  - [ ] Extract buildings by parsing `height`, `building:levels` (`levels * 3.5m`), and explicit `7.0m` fallback (`estimated_default`).
-  - [ ] Extract vegetation/canopy layer (`natural=tree` with 4m radius buffer, `leisure=park`, `landuse=forest`).
-  - [ ] Extract pedestrian street network (`footway`, `pedestrian`, `residential`, `path`, `living_street`) and nearby POIs (transit stops, schools, parks).
-  - [ ] Compute `dataConfidencePct` (Data Confidence metric).
-- [ ] Prepare 3 clean GeoJSON preset files in `public/presets/` (e.g., `singapore-cbd.json`, `tokyo-shinjuku.json`, `manhattan-midtown.json`) for instant demos without Overpass timeout risk.
-- [ ] Build `src/lib/solar/sunPosition.ts` using `suncalc` (returning complete `SolarPosition` + `isDaylight` flag).
-- [ ] Build `src/lib/solar/shadowProjector.ts`:
-  - [ ] Compute shadow offset vector from `heightMeters`, `azimuthRad`, and `altitudeRad` with a safe *clamp* for low solar angles.
-  - [ ] Construct 2D shadow polygon per building (convex hull / extruded shadow footprint from base footprint) using `@turf/turf`.
-- [ ] **Phase 1 Verification:** Test on 1 preset at `09:00`, `12:00`, and `16:00`; confirm shadow polygons are valid, point opposite the solar azimuth, and compute in under 150ms.
+- [x] Build `src/lib/osm/osmParser.ts`:
+  - [x] Extract buildings by parsing `height`, `building:levels` (`levels * 3.5m`), and explicit `7.0m` fallback (`estimated_default`).
+  - [x] Extract vegetation/canopy layer (`natural=tree` with 4m radius buffer, `leisure=park`, `landuse=forest`).
+  - [x] Extract pedestrian street network (`footway`, `pedestrian`, `residential`, `path`, `living_street`) and nearby POIs (transit stops, schools, parks).
+  - [x] Compute `dataConfidencePct` (Data Confidence metric).
+- [x] Prepare 3 clean GeoJSON preset files in `public/presets/` (e.g., `singapore-cbd.json`, `tokyo-shinjuku.json`, `manhattan-midtown.json`) for instant demos without Overpass timeout risk.
+- [x] Build `src/lib/solar/sunPosition.ts` using `suncalc` (returning complete `SolarPosition` + `isDaylight` flag).
+- [x] Build `src/lib/solar/shadowProjector.ts`:
+  - [x] Compute shadow offset vector from `heightMeters`, `azimuthRad`, and `altitudeRad` with a safe *clamp* for low solar angles.
+  - [x] Construct 2D shadow polygon per building (convex hull / extruded shadow footprint from base footprint) using `@turf/turf`.
+- [x] **Phase 1 Verification:** Test on 1 preset at `09:00`, `12:00`, and `16:00`; confirm shadow polygons are valid, point opposite the solar azimuth, and compute in under 150ms.
 
 ---
 
