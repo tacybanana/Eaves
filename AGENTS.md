@@ -1,64 +1,64 @@
-# AGENTS.md — Kontrak Kerja Agen Koding untuk Eaves
+# AGENTS.md — Coding Agent Contract for Eaves
 
-Dokumen ini adalah aturan wajib bagi seluruh AI coding agent (Claude Code, Cursor, Windsurf, Codex, dll.) yang mengerjakan repositori **Eaves**.
+This document defines mandatory rules for all AI coding agents (Claude Code, Cursor, Windsurf, Codex, etc.) working on the **Eaves** repository.
 
 ---
 
-## 1. Wajib Aktifkan Skill (`ponytail` & `karpathy`)
+## 1. Mandatory Skills (`ponytail` & `karpathy`)
 
-Sebelum merencanakan, menulis, atau merefaktor kode apa pun di repositori ini, agen **WAJIB** memuat dan mematuhi dua skill berikut:
+Before planning, writing, or refactoring any code in this repository, agents **MUST** load and follow these two skills:
 
 1. **Skill `ponytail`**
-   * Aktifkan dan terapkan seluruh konvensi, alur kerja, serta standar kualitas yang didefinisikan pada skill lokal `ponytail` milik pengguna di lingkungan kerja ini.
+   * Activate and apply all conventions, workflows, and quality standards defined in the user's local `ponytail` skill in this workspace.
 2. **Skill `karpathy` (Karpathy Coding Guidelines)**
-   * **Think Before Coding:** Nyatakan asumsi secara eksplisit sebelum menulis kode. Jika ada ambiguitas pada proyeksi koordinat, satuan meter vs derajat, atau struktur GeoJSON, nyatakan dan klarifikasi—jangan menebak diam-diam.
-   * **Simplicity First:** Tulis kode paling bersih dan minimal untuk menyelesaikan tugas aktif di `TASKS.md`. Dilarang melakukan *over-engineering* atau menambah abstraksi di luar `PRD.md`.
-   * **Surgical Changes:** Sentuh hanya file dan fungsi yang relevan dengan tugas aktif. Jangan mengubah kode stabil yang tidak diminta.
-   * **Goal-Driven Execution:** Ubah setiap tugas menjadi kriteria verifikasi objektif (`npx tsc --noEmit`, `npm run build`, uji matematis proyeksi bayangan, atau verifikasi rute A* pada preset). Jangan nyatakan selesai sebelum verifikasi dijalankan dan lulus.
+   * **Think Before Coding:** State assumptions explicitly before writing code. If there is any ambiguity in coordinate projections, meters vs degrees, or GeoJSON structure, state and clarify it—never guess silently.
+   * **Simplicity First:** Write the cleanest, most minimal code to complete the active task in `TASKS.md`. Do not *over-engineer* or add abstractions outside `PRD.md`.
+   * **Surgical Changes:** Touch only files and functions relevant to the active task. Do not modify unrelated stable code.
+   * **Goal-Driven Execution:** Convert every task into objective verification criteria (`npx tsc --noEmit`, `npm run build`, mathematical shadow projection checks, or A* route verification on a preset). Never declare done before verification has been run and passed.
 
 ---
 
-## 2. Aturan Arsitektur Keras (Non-Negotiable)
+## 2. Hard Architecture Rules (Non-Negotiable)
 
-1. **Dilarang Memakai LLM untuk Geometri, Bayangan, atau Routing:**
-   * Perhitungan sudut matahari (`src/lib/solar/sunPosition.ts`), proyeksi poligon bayangan (`src/lib/solar/shadowProjector.ts`), sampling teduh (`src/lib/routing/shadeSampler.ts`), dan algoritma A* (`src/lib/routing/astarRouter.ts`) **wajib 100% deterministik** di TypeScript.
-   * LLM hanya boleh dipanggil di `src/app/api/analyze-corridor/route.ts` untuk menerjemahkan data `HotspotSegment[]` yang sudah dihitung mesin menjadi `UrbanInterventionPlan` tervalidasi Zod.
-2. **Transparansi Tinggi Gedung & Layer Kanopi:**
-   * Setiap gedung wajib membawa properti `heightSource` (`osm_height`, `osm_levels`, atau `estimated_default`).
-   * Jangan pernah mengabaikan layer vegetasi/kanopi pohon (`natural=tree`, `leisure=park`, `landuse=forest`) saat menghitung `shadeRatio`.
-3. **Clamp Panjang Bayangan Saat Matahari Rendah:**
-   * Saat `altitudeDeg < 5°`, `tan(altitudeRad)` mendekati nol dan panjang bayangan bisa meledak ke tak hingga. Wajib pasang *max shadow length clamp* (misal `Math.min(H / Math.tan(alt), H * 4)`) agar poligon tidak merusak performa atau menutupi seluruh peta.
+1. **Never Use LLMs for Geometry, Shadows, or Routing:**
+   * Solar angle calculation (`src/lib/solar/sunPosition.ts`), shadow polygon projection (`src/lib/solar/shadowProjector.ts`), shade sampling (`src/lib/routing/shadeSampler.ts`), and the A* router (`src/lib/routing/astarRouter.ts`) **must be 100% deterministic** in TypeScript.
+   * An LLM may only be called in `src/app/api/analyze-corridor/route.ts` to translate pre-computed `HotspotSegment[]` engine data into a Zod-validated `UrbanInterventionPlan` for the Urban Intervention Advisor.
+2. **Building Height Transparency & Canopy Layer:**
+   * Every building must carry a `heightSource` property (`osm_height`, `osm_levels`, or `estimated_default`).
+   * Never omit the vegetation/tree canopy layer (`natural=tree`, `leisure=park`, `landuse=forest`) when computing `shadeRatio`.
+3. **Clamp Shadow Length at Low Solar Altitudes:**
+   * When `altitudeDeg < 5°`, `tan(altitudeRad)` approaches zero and shadow length can explode toward infinity. You must enforce a *max shadow length clamp* (e.g., `Math.min(H / Math.tan(alt), H * 4)`) so polygons do not degrade performance or cover the entire map.
 4. **App-First, Zero-Login:**
-   * Halaman utama (`/`) wajib langsung menampilkan `EavesMap` dan panel workspace tanpa login, tanpa database user, dan tanpa halaman marketing panjang.
-5. **Preset Lokal Anti-Timeout:**
-   * Pastikan 3 kawasan preset di `public/presets/` dapat berjalan 100% mulus meski Overpass API sedang lambat atau kena *rate-limit*.
+   * The home page (`/`) must render `EavesMap` and the workspace panels directly with no login, no user database, and no long marketing page.
+5. **Anti-Timeout Local Presets:**
+   * Ensure all 3 area presets in `public/presets/` run smoothly even when the Overpass API is slow or *rate-limited*.
 
 ---
 
-## 3. Standar Desain & UI
+## 3. Design & UI Standards
 
-* Patuhi penuh `DESIGN.md` dan gunakan variabel CSS dari `src/app/globals.css`.
-* Gunakan kelas `.font-telemetry` untuk seluruh angka koordinat, derajat matahari, persentase teduh, durasi menit, dan latensi milidetik.
-* Pastikan seluruh kontrol utama (Time Slider, Preset Selector, Layer Toggles) bisa dioperasikan lewat keyboard.
+* Strictly follow `DESIGN.md` and use CSS variables from `src/app/globals.css`.
+* Apply the `.font-telemetry` class to all coordinate numbers, solar angles, shade percentages, minute durations, and millisecond latencies.
+* Ensure all primary controls (Time Slider, Preset Selector, Layer Toggles) are fully keyboard-operable.
 
 ---
 
-## 4. Alur Git & Gerbang Verifikasi
+## 4. Git Workflow & Verification Gates
 
-* **Branch Kerja:** Kerjakan semua fitur di `dev` atau `exp/<nama-eksperimen>`. **Dilarang push langsung ke `main`.**
-* **Konvensi Commit (`<type>(<scope>): <summary>`):**
+* **Working Branch:** Do all feature work on `dev` or `exp/<experiment-name>`. **Never push directly to `main`.**
+* **Commit Convention (`<type>(<scope>): <summary>`):**
   * **Types:** `feat`, `fix`, `chore`, `refactor`, `perf`, `test`, `docs`, `style`, `build`
   * **Scopes:** `fe` (UI, components, map rendering), `be` (API routes, OSM/weather proxy, types, data), `geo` (solar, shadow and routing engine), `ai` (Urban Advisor, prompts, Zod schema), `ci` (CI/CD, Vercel), `qa` (tests, benchmark, verification), `deps` (dependencies), `docs` (documentation)
-  * **Contoh:**
+  * **Examples:**
     * `feat(geo): add suncalc sun position wrapper`
     * `feat(ai): add urban advisor zod schema`
     * `test(qa): verify shadow direction at 09:00 and 16:00`
     * `ci(ci): add typecheck and build workflow`
     * `docs(docs): update architecture notes`
-* **Verifikasi Wajib Sebelum Commit:**
-  1. `npx tsc --noEmit` (0 error TypeScript).
-  2. `npm run build` (build produksi Next.js sukses).
-  3. Untuk perubahan di `solar/` atau `routing/`: verifikasi bahwa menggeser jam dari `08:00` ke `14:00` benar-benar mengubah arah poligon bayangan dan mengubah skor `shadeCoveragePct` pada minimal 1 rute preset.
+* **Mandatory Pre-Commit Verification:**
+  1. `npx tsc --noEmit` (0 TypeScript errors).
+  2. `npm run build` (Next.js production build succeeds).
+  3. For changes in `solar/` or `routing/`: verify that scrubbing the hour from `08:00` to `14:00` actually changes shadow polygon direction and changes `shadeCoveragePct` on at least 1 preset route.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

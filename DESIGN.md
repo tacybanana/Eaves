@@ -1,49 +1,49 @@
-# DESIGN.md — Sistem Desain & Spesifikasi `globals.css` untuk Eaves
+# DESIGN.md — Design System & `globals.css` Specification for Eaves
 
-## 1. Filosofi Visual: Architectural Cartography & Solar Telemetry
+## 1. Visual Philosophy: Architectural Cartography & Solar Telemetry
 
-**Eaves** adalah instrumen spasial dan tata kota, bukan chatbot. Desainnya wajib membuang estetika "AI SaaS generik" (gradien ungu/biru neon, kartu kaca buram berlebihan, animasi hiasan).
+**Eaves** is a spatial and urban planning instrument, not a chatbot. Its design must avoid generic "AI SaaS" aesthetics (neon purple/blue gradients, excessive frosted glass cards, decorative animations).
 
-### Referensi Desain Utama
-1. **Swiss Cartography & Architectural Sun-Path Diagrams:** Garis presisi `1px solid`, latar netral terang/gelap yang tidak menyaingi warna peta, serta tipografi tabular monospace untuk seluruh angka sudut matahari, derajat, persen teduh, dan jarak.
-2. **Felt.com & Mapbox Studio (Floating Map UI):** Peta mengisi 100% viewport (`100vw × calc(100vh - 48px)`). Panel kontrol dan kartu perbandingan mengambang rapi di sisi kiri, kanan, dan bawah dengan *border* tajam serta bayangan halus agar peta tetap menjadi bintang utama.
-3. **Braun / Dieter Rams Functional Color Coding:** Warna hanya digunakan untuk membawa informasi fisik:
-   * **Solar Amber / Heat (`#D97706` / `#EA580C`):** Paparan matahari langsung, rute tercepat yang panas, dan titik *hotspot*.
-   * **Deep Umbra / Shade (`#1E293B` dengan opacity `0.45` di peta):** Poligon bayangan gedung yang diproyeksikan secara matematis.
-   * **Canopy Emerald (`#059669` / `#10B981`):** Rute paling teduh (*Shadiest Route*) dan layer kanopi pohon/taman.
-   * **Blueprint Slate (`#0F172A` / `#F8FAFC`):** Struktur UI, garis pemisah, dan tipografi kontras tinggi (WCAG AAA).
-
----
-
-## 2. Tipografi & Aksesibilitas
-
-* **UI Sans:** `Inter` atau `Geist Sans` (bersih, mudah dibaca di kepadatan informasi tinggi).
-* **Telemetry Mono:** `JetBrains Mono` atau `Geist Mono` dengan `font-variant-numeric: tabular-nums` wajib untuk:
-  * Jam pada Time Slider (`13:30`)
-  * Sudut matahari (`AZ 248.4° · ALT 42.1°`)
-  * Metrik rute (`74% SHADE`, `+2.4 MIN`, `14ms`)
-* **Aksesibilitas Wajib:**
-  * Kontras teks minimal `7:1` pada panel utama.
-  * Pintasan keyboard: `Space` (Play/Pause timelapse), `←` / `→` (geser waktu 15 menit), `R` (reset kamera peta).
-  * Gunakan `aria-live="polite"` pada kartu perbandingan rute agar perubahan angka saat slider digeser terbaca jelas.
+### Core Design References
+1. **Swiss Cartography & Architectural Sun-Path Diagrams:** Crisp `1px solid` rules, neutral light/dark surfaces that never compete with map colors, and tabular monospace typography for all solar angles, degrees, shade percentages, and distances.
+2. **Felt.com & Mapbox Studio (Floating Map UI):** The map fills 100% of the viewport (`100vw × calc(100vh - 48px)`). Control panels and comparison cards float cleanly along the left, right, and bottom edges with sharp *borders* and subtle elevation so the map remains the primary focus.
+3. **Braun / Dieter Rams Functional Color Coding:** Color is used strictly to convey physical information:
+   * **Solar Amber / Heat (`#D97706` / `#EA580C`):** Direct sun exposure, the hotter Fastest Route, and *hotspot* segments.
+   * **Deep Umbra / Shade (`#1E293B` at `0.45` map opacity):** Mathematically projected building shadow polygons.
+   * **Canopy Emerald (`#059669` / `#10B981`):** The Shadiest Route and tree/park canopy layer.
+   * **Blueprint Slate (`#0F172A` / `#F8FAFC`):** UI structure, dividers, and high-contrast typography (WCAG AAA).
 
 ---
 
-## 3. Spesifikasi Layer MapLibre GL (Urutan Z-Index)
+## 2. Typography & Accessibility
 
-1. **Base Map (Muted Architectural Style):** Pakai style peta netral rendah saturasi (misal Positron/Voyager atau Carto Light/Dark tanpa ikon komersial yang ramai) agar bayangan dan garis rute langsung kontras.
+* **UI Sans:** `Inter` or `Geist Sans` (clean and legible at high information density).
+* **Telemetry Mono:** `JetBrains Mono` or `Geist Mono` with `font-variant-numeric: tabular-nums` required for:
+  * Time Slider clock (`13:30`)
+  * Solar angles (`AZ 248.4° · ALT 42.1°`)
+  * Route metrics (`74% SHADE`, `+2.4 MIN`, `14ms`)
+* **Required Accessibility:**
+  * Minimum `7:1` text contrast on primary panels.
+  * Keyboard shortcuts: `Space` (Play/Pause timelapse), `←` / `→` (step time by 15 minutes), `R` (reset map camera).
+  * Use `aria-live="polite"` on the route comparison card so metric updates while scrubbing the slider are announced clearly.
+
+---
+
+## 3. MapLibre GL Layer Specification (Z-Index Order)
+
+1. **Base Map (Muted Architectural Style):** Use a low-saturation neutral basemap style (e.g., Positron/Voyager or Carto Light/Dark without noisy commercial POIs) so shadows and route lines contrast immediately.
 2. **Tree Canopy & Park Layer:** Fill `#10B981` opacity `0.22`, outline `#059669` `1px`.
-3. **Projected Building Shadows Layer:** Fill `#0F172A` opacity `0.38` (diperbarui secara *real-time* saat Time Slider digeser).
-4. **Building Footprints / 2.5D Extrusions:** Fill `#E2E8F0` (light) atau `#334155` (dark), tinggi mengikuti `heightMeters` (gedung dengan `estimated_default` diberi pola/warna sedikit lebih pucat agar transparan).
-5. **Fastest Route (Exposed):** Garis putus-putus (`line-dasharray: [2, 2]`), warna `#EA580C`, lebar `4px`.
-6. **Shadiest Route (Recommended):** Garis solid tegas, warna `#059669`, lebar `5px` dengan casing putih `1.5px`.
-7. **Heat Hotspots:** Garis tebal menyala `#DC2626` pada segmen paling terpapar matahari di sepanjang rute.
+3. **Projected Building Shadows Layer:** Fill `#0F172A` opacity `0.38` (updated in *real time* as the Time Slider moves).
+4. **Building Footprints / 2.5D Extrusions:** Fill `#E2E8F0` (light) or `#334155` (dark), height driven by `heightMeters` (buildings with `estimated_default` use a slightly paler pattern/tint for transparency).
+5. **Fastest Route (Exposed):** Dashed line (`line-dasharray: [2, 2]`), color `#EA580C`, width `4px`.
+6. **Shadiest Route (Recommended):** Crisp solid line, color `#059669`, width `5px` with a `1.5px` white casing.
+7. **Heat Hotspots:** High-visibility `#DC2626` line highlight along the most sun-exposed segments of the route.
 
 ---
 
-## 4. File `src/app/globals.css` (Siap Pakai — Tailwind v4 / CSS Variables)
+## 4. `src/app/globals.css` File (Ready to Use — Tailwind v4 / CSS Variables)
 
-Salin langsung spesifikasi berikut ke `src/app/globals.css`:
+Copy the following specification directly into `src/app/globals.css`:
 
 ```css
 @import "tailwindcss";

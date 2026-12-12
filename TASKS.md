@@ -1,16 +1,16 @@
-# TASKS.md — Daftar Tugas Eksekusi Eaves (Terstruktur per Fase)
+# TASKS.md — Eaves Execution Task Board (Structured by Phase)
 
-Gunakan file ini bersama `AGENTS.md`, `PRD.md`, dan `DESIGN.md`. Selesaikan satu tugas per sesi dan centang hanya setelah lulus verifikasi (`npx tsc --noEmit` + tes fungsional).
+Use this file together with `AGENTS.md`, `PRD.md`, and `DESIGN.md`. Complete one task per session and check it off only after verification passes (`npx tsc --noEmit` + functional tests).
 
 ---
 
-## Fase 0: Setup Repositori & Pondasi Proyek
+## Phase 0: Repository Setup & Project Foundation
 
-- [x] Init proyek Next.js (App Router, TypeScript, Tailwind CSS) dan install dependensi inti: `maplibre-gl`, `@turf/turf`, `suncalc`, `@types/suncalc`, `zod`, `lucide-react`, `@google/genai`.
-- [ ] Setup branch `dev` & `main`: `dev` sudah dibuat; push `dev` tertunda; `main` belum memiliki commit (akan ditentukan).
-- [x] Salin kontrak tipe data lengkap ke `src/types/eaves.ts`.
-- [x] Terapkan sistem desain dan CSS variables dari `DESIGN.md` ke `src/app/globals.css` dan `src/app/layout.tsx` (load font sans & mono).
-- [x] Commit scaffold Fase 0 di `dev`:
+- [x] Initialize Next.js project (App Router, TypeScript, Tailwind CSS) and install core dependencies: `maplibre-gl`, `@turf/turf`, `suncalc`, `@types/suncalc`, `zod`, `lucide-react`, `@google/genai`.
+- [ ] Setup `dev` & `main` branches: `dev` created; push of `dev` pending; `main` has no commits yet (to be decided).
+- [x] Copy complete data type contracts into `src/types/eaves.ts`.
+- [x] Apply design system and CSS variables from `DESIGN.md` to `src/app/globals.css` and `src/app/layout.tsx` (load sans & mono fonts).
+- [x] Phase 0 scaffold commits on `dev`:
   - `e3fcfeb` — `chore(fe): init next.js app router with typescript and tailwind`
   - `fb80747` — `chore(deps): add maplibre-gl, turf, suncalc, zod, lucide-react and genai`
   - `f8d06b4` — `style(fe): apply eaves design tokens, globals.css and font setup`
@@ -18,76 +18,76 @@ Gunakan file ini bersama `AGENTS.md`, `PRD.md`, dan `DESIGN.md`. Selesaikan satu
 
 ---
 
-## Fase 1: Data OSM Preset & Mesin Geometri Bayangan (Deterministik)
+## Phase 1: OSM Preset Data & Shadow Geometry Engine (Deterministic)
 
-*Branch: `exp/shadow-projection` (dari `dev`) -> squash merge ke `dev`*
+*Branch: `exp/shadow-projection` (from `dev`) -> squash merge into `dev`*
 
-- [ ] Buat `src/lib/osm/osmParser.ts`:
-  - [ ] Ekstrak gedung dengan parsing `height`, `building:levels` (`levels * 3.5m`), dan fallback eksplisit `7.0m` (`estimated_default`).
-  - [ ] Ekstrak layer vegetasi/kanopi (`natural=tree` dengan buffer radius 4m, `leisure=park`, `landuse=forest`).
-  - [ ] Ekstrak jaringan jalan pejalan kaki (`footway`, `pedestrian`, `residential`, `path`, `living_street`) dan POI sekitar (halte, sekolah, taman).
-  - [ ] Hitung metrik `dataConfidencePct`.
-- [ ] Siapkan 3 file preset GeoJSON bersih di `public/presets/` (misal: `singapore-cbd.json`, `tokyo-shinjuku.json`, `manhattan-midtown.json`) agar demo instan tanpa risiko timeout Overpass.
-- [ ] Buat `src/lib/solar/sunPosition.ts` menggunakan `suncalc` (mengembalikan `SolarPosition` lengkap + flag `isDaylight`).
-- [ ] Buat `src/lib/solar/shadowProjector.ts`:
-  - [ ] Hitung vektor offset bayangan dari `heightMeters`, `azimuthRad`, dan `altitudeRad` dengan *clamp* aman untuk sudut rendah.
-  - [ ] Bangun poligon bayangan 2D per gedung (convex hull / extruded shadow footprint terhadap base footprint) menggunakan `@turf/turf`.
-- [ ] **Verifikasi Fase 1:** Uji pada 1 preset di jam `09:00`, `12:00`, dan `16:00`; pastikan poligon bayangan valid, arahnya berlawanan dengan azimuth matahari, dan waktu hitung berada di bawah 150ms.
-
----
-
-## Fase 2: Graf Jalan, Shade Sampler & Dual A* Router
-
-*Branch: `exp/astar-shade-routing` (dari `dev`) -> squash merge ke `dev`*
-
-- [ ] Buat `src/lib/routing/graphBuilder.ts` untuk mengubah jaringan jalan OSM menjadi graf *node-edge* dengan jarak Haversine akurat dan *snapping* titik koordinat user ke node terdekat.
-- [ ] Buat `src/lib/routing/shadeSampler.ts`:
-  - [ ] Pecah setiap edge menjadi titik sampel setiap 5 meter.
-  - [ ] Cek keanggotaan titik di dalam poligon bayangan gedung maupun poligon kanopi pohon (optimalkan dengan *bounding box pre-check* agar tetap cepat di browser).
-  - [ ] Kembalikan `shadeRatio`, `buildingShadeRatio`, dan `canopyShadeRatio` per edge.
-- [ ] Buat `src/lib/routing/astarRouter.ts`:
-  - [ ] Jalankan A* untuk `fastest` (bobot murni jarak).
-  - [ ] Jalankan A* untuk `shadiest` (bobot `length * (1 + heatPenaltyWeight * (1 - shadeRatio))`).
-  - [ ] Hitung `RouteComparison` lengkap (`ShadeMetrics`, `tradeoff`, `computeTimeMs`).
-  - [ ] Ekstrak top 5 `HotspotSegment[]` paling terpapar matahari di sepanjang rute.
-- [ ] **Verifikasi Fase 2:** Jalankan uji rute A -> B pada preset di jam `10:00` vs `15:00`; pastikan `shadiest` menghasilkan `shadeCoveragePct` lebih tinggi dari `fastest` dan waktu routing terukur jelas.
+- [ ] Build `src/lib/osm/osmParser.ts`:
+  - [ ] Extract buildings by parsing `height`, `building:levels` (`levels * 3.5m`), and explicit `7.0m` fallback (`estimated_default`).
+  - [ ] Extract vegetation/canopy layer (`natural=tree` with 4m radius buffer, `leisure=park`, `landuse=forest`).
+  - [ ] Extract pedestrian street network (`footway`, `pedestrian`, `residential`, `path`, `living_street`) and nearby POIs (transit stops, schools, parks).
+  - [ ] Compute `dataConfidencePct` (Data Confidence metric).
+- [ ] Prepare 3 clean GeoJSON preset files in `public/presets/` (e.g., `singapore-cbd.json`, `tokyo-shinjuku.json`, `manhattan-midtown.json`) for instant demos without Overpass timeout risk.
+- [ ] Build `src/lib/solar/sunPosition.ts` using `suncalc` (returning complete `SolarPosition` + `isDaylight` flag).
+- [ ] Build `src/lib/solar/shadowProjector.ts`:
+  - [ ] Compute shadow offset vector from `heightMeters`, `azimuthRad`, and `altitudeRad` with a safe *clamp* for low solar angles.
+  - [ ] Construct 2D shadow polygon per building (convex hull / extruded shadow footprint from base footprint) using `@turf/turf`.
+- [ ] **Phase 1 Verification:** Test on 1 preset at `09:00`, `12:00`, and `16:00`; confirm shadow polygons are valid, point opposite the solar azimuth, and compute in under 150ms.
 
 ---
 
-## Fase 3: API Proxy Live & AI Urban Intervention Advisor
+## Phase 2: Street Graph, Shade Sampler & Dual A* Router
+
+*Branch: `exp/astar-shade-routing` (from `dev`) -> squash merge into `dev`*
+
+- [ ] Build `src/lib/routing/graphBuilder.ts` to convert OSM street networks into a *node-edge* graph with accurate Haversine distances and user coordinate *snapping* to the nearest node.
+- [ ] Build `src/lib/routing/shadeSampler.ts`:
+  - [ ] Subdivide each edge into sample points every 5 meters.
+  - [ ] Test point containment in building shadow polygons and tree canopy polygons (optimize with *bounding box pre-check* to stay fast in the browser).
+  - [ ] Return `shadeRatio`, `buildingShadeRatio`, and `canopyShadeRatio` per edge.
+- [ ] Build `src/lib/routing/astarRouter.ts`:
+  - [ ] Run A* for the Fastest Route (`fastest`, pure distance weight).
+  - [ ] Run A* for the Shadiest Route (`shadiest`, weight `length * (1 + heatPenaltyWeight * (1 - shadeRatio))`).
+  - [ ] Compute complete `RouteComparison` (`ShadeMetrics`, `tradeoff`, `computeTimeMs`).
+  - [ ] Extract top 5 most sun-exposed `HotspotSegment[]` along the route.
+- [ ] **Phase 2 Verification:** Run A -> B route tests on a preset at `10:00` vs `15:00`; confirm the Shadiest Route achieves higher `shadeCoveragePct` than the Fastest Route and measure routing time clearly.
+
+---
+
+## Phase 3: Live API Proxies & AI Urban Intervention Advisor
 
 *Branch: `dev`*
 
-- [ ] Buat `src/app/api/weather/route.ts` untuk menarik suhu aktual, *apparent temperature*, UV Index, dan *cloud cover* dari Open-Meteo API (dengan fallback nilai default bersih jika offline).
-- [ ] Buat `src/app/api/osm-area/route.ts` untuk mendukung *Live OSM Fetch* di luar 3 kawasan preset (radius dibatasi aman agar tidak timeout).
-- [ ] Buat `src/lib/ai/interventionPrompt.ts` (system prompt ketat + Zod schema `UrbanInterventionPlan`).
-- [ ] Buat `src/app/api/analyze-corridor/route.ts` yang menerima `HotspotSegment[]` + `WeatherContext` dan mengembalikan rekomendasi intervensi tata kota terstruktur.
-- [ ] **Verifikasi Fase 3:** Tes endpoint `/api/analyze-corridor` dengan payload hotspot nyata; pastikan output lolos validasi Zod dan merujuk tepat ke `edgeId` serta nama jalan yang dikirim.
+- [ ] Build `src/app/api/weather/route.ts` to fetch actual temperature, *apparent temperature*, UV Index, and *cloud cover* from the Open-Meteo API (with clean default fallback when offline).
+- [ ] Build `src/app/api/osm-area/route.ts` to support *Live OSM Fetch* outside the 3 area presets (radius safely capped to prevent timeouts).
+- [ ] Build `src/lib/ai/interventionPrompt.ts` (strict system prompt + Zod schema for `UrbanInterventionPlan`).
+- [ ] Build `src/app/api/analyze-corridor/route.ts` accepting `HotspotSegment[]` + `WeatherContext` and returning structured Urban Intervention Advisor recommendations.
+- [ ] **Phase 3 Verification:** Test `/api/analyze-corridor` with a real hotspot payload; confirm output passes Zod validation and references the exact `edgeId` and street names supplied.
 
 ---
 
-## Fase 4: Peta Interaktif MapLibre & Workspace UI
+## Phase 4: Interactive MapLibre Map & Workspace UI
 
-*Branch: `exp/maplibre-layers` (dari `dev`) -> squash merge ke `dev`*
+*Branch: `exp/maplibre-layers` (from `dev`) -> squash merge into `dev`*
 
-- [ ] Bangun `TopNav.tsx` (Logo **Eaves**, 3 tab: `Map Workspace`, `Benchmark & Validation`, `Architecture`, indikator UV/suhu live, link GitHub).
-- [ ] Bangun `EavesMap.tsx` dengan MapLibre GL JS sesuai urutan layer di `DESIGN.md`:
-  - [ ] Layer kanopi pohon/taman, layer poligon bayangan gedung (reaktif terhadap jam), ekstrusi gedung 2.5D, garis `Fastest Route` (putus-putus oranye), garis `Shadiest Route` (solid hijau), dan highlight `Hotspots` (merah).
-  - [ ] Interaksi klik peta untuk memindahkan titik Awal (A) dan Tujuan (B).
-- [ ] Bangun `TimeSliderDock.tsx` (slider `06:00`–`18:00`, tombol Play/Pause timelapse, tampilan telemetry sudut matahari `AZ / ALT`, pintasan keyboard `Space` dan panah kiri/kanan).
-- [ ] Bangun `ControlPanel.tsx` (3 tombol 1-Click Preset Kawasan, slider *Heat Avoidance Weight*, toggle layer).
-- [ ] Bangun `ComparisonPanel.tsx` (kartu perbandingan `Fastest` vs `Shadiest`, badge `Data Confidence %`, daftar hotspot, tombol **`Generate Urban Shade Plan`** beserta hasil kartu rekomendasi AI).
-- [ ] **Verifikasi Fase 4:** Geser Time Slider secara live; pastikan bayangan berputar mulus, rute melompat otomatis saat koridor teduh berubah, dan tidak ada error konsol.
+- [ ] Build `TopNav.tsx` (**Eaves** logo, 3 tabs: `Map Workspace`, `Benchmark & Validation`, `Architecture`, live UV/temperature indicator, GitHub link).
+- [ ] Build `EavesMap.tsx` with MapLibre GL JS following the layer order in `DESIGN.md`:
+  - [ ] Tree/park canopy layer, building shadow polygon layer (reactive to time of day), 2.5D building extrusions, `Fastest Route` line (dashed orange), `Shadiest Route` line (solid green), and `Hotspots` highlight (red).
+  - [ ] Map click interaction to move Origin (A) and Destination (B) points.
+- [ ] Build `TimeSliderDock.tsx` (`06:00`–`18:00` slider, Play/Pause timelapse button, solar angle telemetry readout `AZ / ALT`, keyboard shortcuts `Space` and left/right arrows).
+- [ ] Build `ControlPanel.tsx` (3 1-Click Area Preset buttons, *Heat Avoidance Weight* slider, layer toggles).
+- [ ] Build `ComparisonPanel.tsx` (Fastest Route vs Shadiest Route comparison card, `Data Confidence %` badge, hotspot list, **`Generate Urban Shade Plan`** button with AI recommendation cards).
+- [ ] **Phase 4 Verification:** Scrub the Time Slider live; confirm shadows rotate smoothly, routes update automatically when shaded corridors shift, and zero console errors occur.
 
 ---
 
-## Fase 5: Tab Benchmark, Architecture, & Rilis Produksi
+## Phase 5: Benchmark & Architecture Tabs, & Production Release
 
 *Branch: `dev` -> `main` (Tag `v1.0.0`)*
 
-- [ ] Jalankan pengukuran nyata pada 3 kawasan preset di 3 jam berbeda (total 9 skenario uji, termasuk minimal 1 kasus jujur di mana *shade gain* = 0% atau rute identik) lalu simpan hasilnya di `src/data/benchmarkData.ts`.
-- [ ] Bangun `BenchmarkView.tsx` (tabel metrik latensi proyeksi, latensi A*, *shade gain*, *data confidence*, dan tombol **`Load Scenario on Map`** di tiap baris).
-- [ ] Bangun `ArchitectureView.tsx` (diagram pemisahan Mesin Geometri Deterministik vs AI Advisor, rumus proyeksi bayangan, dan batasan jujur terkait kelengkapan tag tinggi OSM).
-- [ ] Uji seluruh aplikasi di jendela *Incognito* (tanpa login, tes semua preset, tes AI Advisor, tes keyboard navigation).
-- [ ] Merge `dev` ke `main`, deploy ke Vercel Production, dan buat tag `v1.0.0`.
-- [ ] Lengkapi `README.md` (arsitektur, cara jalankan lokal, tabel benchmark, dan sumber data OSM/Open-Meteo).
+- [ ] Run real measurements across all 3 area presets at 3 different times (9 test scenarios total, including at least 1 honest case where *shade gain* = 0% or both routes are identical) and store results in `src/data/benchmarkData.ts`.
+- [ ] Build `BenchmarkView.tsx` (metrics table for projection latency, A* latency, *shade gain*, *Data Confidence*, and a **`Load Scenario on Map`** button on each row).
+- [ ] Build `ArchitectureView.tsx` (diagram separating the Deterministic Geometry Engine vs Urban Intervention Advisor, shadow projection formula, and honest limitations regarding OSM building height tag coverage).
+- [ ] Test the entire application in an *Incognito* window (zero-login flow, all presets, Urban Intervention Advisor, keyboard navigation).
+- [ ] Merge `dev` into `main`, deploy to Vercel Production, and create tag `v1.0.0`.
+- [ ] Complete `README.md` (architecture, local setup, benchmark table, and OSM/Open-Meteo data sources).

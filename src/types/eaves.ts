@@ -27,7 +27,7 @@ export interface ShadeMetrics {
   shadeCoveragePct: number;       // 0 - 100
   buildingShadePct: number;
   canopyShadePct: number;
-  solarExposureScore: number;     // Indeks paparan (0 = teduh penuh, 100 = terpanggang penuh)
+  solarExposureScore: number;     // Exposure index (0 = full shade, 100 = full sun)
 }
 
 export interface RouteComparison {
@@ -44,9 +44,9 @@ export interface RouteComparison {
     shadeGainPct: number;
     exposureReductionPct: number;
   };
-  hotspots: HotspotSegment[];     // Top segmen paling terpapar matahari di rute
+  hotspots: HotspotSegment[];     // Most sun-exposed segments along the route
   computeTimeMs: number;
-  dataConfidencePct: number;      // % gedung dengan tinggi terverifikasi OSM
+  dataConfidencePct: number;      // % of buildings with OSM-verified height
 }
 
 export interface HotspotSegment {
@@ -55,7 +55,7 @@ export interface HotspotSegment {
   coordinates: [number, number][];
   lengthMeters: number;
   shadeRatio: number;
-  nearbyPois: string[];           // Misal: ["Bus Stop", "Primary School"]
+  nearbyPois: string[];           // e.g. ["Bus Stop", "Primary School"]
 }
 
 export interface UrbanInterventionPlan {
