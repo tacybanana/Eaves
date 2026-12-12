@@ -12,6 +12,7 @@ export interface WeatherContext {
   uvIndex: number;
   cloudCoverPct: number;
   timestampIso: string;
+  isFallback?: boolean;
 }
 
 export interface BuildingFeature {

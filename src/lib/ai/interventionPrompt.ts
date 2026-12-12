@@ -41,6 +41,7 @@ export const weatherContextSchema: z.ZodType<WeatherContext> = z.object({
     .refine((value) => !Number.isNaN(Date.parse(value)), {
       message: "timestampIso must be a valid ISO timestamp.",
     }),
+  isFallback: z.boolean().optional(),
 });
 
 export const hotspotSegmentSchema: z.ZodType<HotspotSegment> = z.object({

@@ -34,6 +34,7 @@ const openMeteoResponseSchema = z.object({
 
 type WeatherResponse = WeatherContext & {
   source: "open-meteo" | "fallback";
+  isFallback: boolean;
 };
 
 function toIsoTimestamp(rawTime: string | undefined): string {
@@ -62,6 +63,7 @@ function buildFallbackWeather(): WeatherResponse {
     cloudCoverPct: 35,
     timestampIso: new Date().toISOString(),
     source: "fallback",
+    isFallback: true,
   };
 }
 
@@ -126,9 +128,13 @@ export async function GET(request: NextRequest) {
       cloudCoverPct: current.cloud_cover,
       timestampIso: toIsoTimestamp(current.time),
       source: "open-meteo",
+      isFallback: false,
     };
 
-    return NextResponse.json(payload, { status: 200 });
+    return NextResponse.json(payload, {
+      status: 200,
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch {
     return NextResponse.json(buildFallbackWeather(), {
       status: 200,
