@@ -9,17 +9,111 @@ import {
 } from "@/lib/ai/interventionPrompt";
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+const MAX_REQUEST_BYTES = 64 * 1024;
+
+type ReadJsonResult =
+  | { ok: true; data: unknown }
+  | { ok: false; status: 400 | 413; error: string };
+
+async function readJsonWithByteLimit(
+  request: NextRequest,
+  maxBytes: number
+): Promise<ReadJsonResult> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader !== null) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      return {
+        ok: false,
+        status: 413,
+        error: "Request body exceeds maximum allowed size (64 KB).",
+      };
+    }
+  }
+
+  if (!request.body) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Request body must be valid JSON.",
+    };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (!value || value.byteLength === 0) {
+        continue;
+      }
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return {
+          ok: false,
+          status: 413,
+          error: "Request body exceeds maximum allowed size (64 KB).",
+        };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return {
+      ok: false,
+      status: 400,
+      error: "Request body must be valid JSON.",
+    };
+  }
+
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let rawText = "";
+  try {
+    for (let i = 0; i < chunks.length; i++) {
+      rawText += decoder.decode(chunks[i], { stream: i < chunks.length - 1 });
+    }
+    rawText += decoder.decode();
+  } catch {
+    return {
+      ok: false,
+      status: 400,
+      error: "Request body must be valid UTF-8 JSON.",
+    };
+  }
+
+  if (!rawText.trim()) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Request body must be valid JSON.",
+    };
+  }
+
+  try {
+    return { ok: true, data: JSON.parse(rawText) };
+  } catch {
+    return {
+      ok: false,
+      status: 400,
+      error: "Request body must be valid JSON.",
+    };
+  }
+}
 
 export async function POST(request: NextRequest) {
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
+  const bodyResult = await readJsonWithByteLimit(request, MAX_REQUEST_BYTES);
+  if (!bodyResult.ok) {
     return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 }
+      { error: bodyResult.error },
+      { status: bodyResult.status }
     );
   }
+  const rawBody = bodyResult.data;
 
   const parsedBody = analyzeCorridorRequestSchema.safeParse(rawBody);
   if (!parsedBody.success) {
