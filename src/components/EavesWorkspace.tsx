@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { BarChart3, SlidersHorizontal } from 'lucide-react';
 import { DEFAULT_HEAT_PENALTY_WEIGHT } from '@/lib/routing/astarRouter';
+import { haversineMeters } from '@/lib/routing/graphBuilder';
 import type { UrbanInterventionPlan, WeatherContext } from '@/types/eaves';
 import {
   DEFAULT_PRESET_ID,
@@ -83,6 +84,8 @@ const INITIAL_ADVISOR_STATE: AdvisorState = {
   plan: null,
 };
 
+const MAX_MAP_SNAP_DISTANCE_METERS = 150;
+
 export function EavesWorkspace() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('map');
   const [selectedPresetId, setSelectedPresetId] =
@@ -128,9 +131,17 @@ export function EavesWorkspace() {
 
   useEffect(() => {
     startTransition(() => {
-      setSelectedDate(getTodayInTimeZone(presetMeta.timeZone));
+      setSelectedDate((prev) => prev || getTodayInTimeZone(presetMeta.timeZone));
     });
   }, [presetMeta.timeZone]);
+
+  useEffect(() => {
+    startTransition(() => {
+      setAdvisorState((prev) =>
+        prev === INITIAL_ADVISOR_STATE ? prev : INITIAL_ADVISOR_STATE
+      );
+    });
+  }, [committedMinutes, selectedDate, heatPenaltyWeight]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -245,7 +256,12 @@ export function EavesWorkspace() {
     (coord: [number, number]) => {
       if (!activePreset || !pedestrianGraph || !origin || !destination) return;
       const snapped = snapCoordinateToGraph(pedestrianGraph, coord);
-      if (!snapped) return;
+      if (
+        !snapped ||
+        haversineMeters(coord, snapped) > MAX_MAP_SNAP_DISTANCE_METERS
+      ) {
+        return;
+      }
 
       const nextOrigin = activePinTarget === 'origin' ? snapped : origin;
       const nextDestination =

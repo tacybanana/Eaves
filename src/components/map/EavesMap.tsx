@@ -107,6 +107,7 @@ function setLayerVisibility(
 function createPinElement(label: 'A' | 'B'): HTMLDivElement {
   const el = document.createElement('div');
   el.textContent = label;
+  el.setAttribute('role', 'img');
   el.setAttribute(
     'aria-label',
     label === 'A' ? 'Origin point A' : 'Destination point B'
@@ -448,7 +449,6 @@ export function EavesMap({
       instance.addControl(
         new maplibregl.AttributionControl({
           compact: false,
-          customAttribution: '© OpenStreetMap contributors · © CARTO',
         }),
         'bottom-right'
       );

@@ -64,7 +64,6 @@ export function TopNav({
         <nav
           aria-label="Primary sections"
           className="flex items-center gap-1 overflow-x-auto"
-          role="tablist"
         >
           {TABS.map(({ id, label, Icon }) => {
             const isActive = activeTab === id;
@@ -72,8 +71,7 @@ export function TopNav({
               <button
                 key={id}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => onTabChange(id)}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   isActive
