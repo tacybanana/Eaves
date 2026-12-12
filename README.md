@@ -37,7 +37,7 @@ Eaves keeps a hard boundary between deterministic computation and language-model
 - Sun position comes from `suncalc` for the area center and the exact UTC instant of the chosen local time.
 - Shadow length is `L = min(H / tan(altitude), 4H)`. The clamp keeps low-sun shadows from growing without bound.
 - Each shadow polygon is the convex hull of the footprint and the footprint translated by `L` away from the sun's azimuth.
-- Each footway edge is sampled every 5 m against the shadow polygons and the vegetation canopy (`natural=tree`, `leisure=park`, `landuse=forest`) to get a `shadeRatio`.
+- Each footway edge is sampled every 5 m against the shadow polygons and the vegetation canopy (`natural=tree`, `natural=wood`, `leisure=park`, `landuse=forest`) to get a `shadeRatio`.
 - The shadiest route uses the edge cost `length × (1 + w × (1 − shadeRatio))`, with heat penalty weight `w = 2.0` by default.
 
 **Advisor (`src/app/api/analyze-corridor`, `src/lib/ai/interventionPrompt.ts`).**

@@ -303,7 +303,8 @@ export function BenchmarkView({ onLoadScenario }: BenchmarkViewProps) {
                         </span>
                       </div>
                       <div className="font-telemetry mt-0.5 text-[10px] text-[var(--text-secondary)]">
-                        Exp -{scenario.exposureReductionPct.toFixed(1)}%
+                        Exp {scenario.exposureReductionPct > 0 ? '-' : ''}
+                        {scenario.exposureReductionPct.toFixed(1)}%
                       </div>
                     </td>
 

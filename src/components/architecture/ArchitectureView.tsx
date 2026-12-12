@@ -12,6 +12,12 @@ import {
   Sparkles,
   Trees,
 } from 'lucide-react';
+import { BENCHMARK_SCENARIOS } from '@/data/benchmarkData';
+
+const totalLatencies = BENCHMARK_SCENARIOS.map((s) => s.totalLatencyMs);
+const LATENCY_RANGE = `${Math.floor(Math.min(...totalLatencies))}–${Math.ceil(
+  Math.max(...totalLatencies)
+)} ms`;
 
 interface PipelineStage {
   step: string;
@@ -133,7 +139,7 @@ export function ArchitectureView() {
                 </h2>
               </div>
               <span className="font-telemetry rounded border border-[var(--border-crisp)] bg-[var(--color-shade-soft)] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">
-                Client-Side · Sub-20 ms
+                Client-Side · {LATENCY_RANGE} measured
               </span>
             </div>
 
@@ -170,7 +176,7 @@ export function ArchitectureView() {
             </ol>
           </div>
 
-          {/* Zone 2: AI Urban Intervention Advisor */}
+          {/* Zone 2: Urban Intervention Advisor */}
           <div className="flex flex-col justify-between rounded-md border border-[var(--border-crisp)] bg-[var(--bg-panel-solid)] p-5 lg:col-span-4">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-crisp)] pb-3">
@@ -180,7 +186,7 @@ export function ArchitectureView() {
                     className="h-4 w-4 text-[var(--color-heat-route)]"
                   />
                   <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-primary)]">
-                    Zone 2 · AI Urban Advisor
+                    Zone 2 · Urban Intervention Advisor
                   </h2>
                 </div>
                 <span className="font-telemetry rounded border border-[var(--border-crisp)] bg-[var(--color-heat-soft)] px-2 py-0.5 text-[11px] font-semibold text-[#C2410C]">
