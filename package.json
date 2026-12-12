@@ -9,15 +9,22 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@google/genai": "^3.9.0",
+    "@turf/turf": "^7.5.1",
+    "lucide-react": "^1.91.0",
+    "maplibre-gl": "^6.22.0",
     "next": "16.5.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "suncalc": "^2.1.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/suncalc": "^1.9.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
