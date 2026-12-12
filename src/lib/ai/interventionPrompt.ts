@@ -173,3 +173,62 @@ export function buildInterventionUserPrompt(
     "</CORRIDOR_DATA>",
   ].join("\n");
 }
+
+export type PlanReferenceValidationResult =
+  | { ok: true; plan: UrbanInterventionPlan }
+  | {
+      ok: false;
+      reason: "unknown_edge_id";
+      unknownEdgeIds: string[];
+    }
+  | {
+      ok: false;
+      reason: "street_mismatch";
+      mismatches: Array<{
+        edgeId: string;
+        expectedStreet: string;
+        receivedStreet: string;
+      }>;
+    };
+
+export function validateInterventionPlanReferences(
+  plan: UrbanInterventionPlan,
+  hotspots: HotspotSegment[]
+): PlanReferenceValidationResult {
+  const edgeStreetMap = new Map<string, string>(
+    hotspots.map((hotspot) => [hotspot.edgeId, hotspot.streetName])
+  );
+
+  const unknownEdgeIds: string[] = [];
+  const mismatches: Array<{
+    edgeId: string;
+    expectedStreet: string;
+    receivedStreet: string;
+  }> = [];
+
+  for (const item of plan.interventions) {
+    const expectedStreet = edgeStreetMap.get(item.edgeId);
+    if (expectedStreet === undefined) {
+      unknownEdgeIds.push(item.edgeId);
+      continue;
+    }
+
+    if (item.targetStreet !== expectedStreet) {
+      mismatches.push({
+        edgeId: item.edgeId,
+        expectedStreet,
+        receivedStreet: item.targetStreet,
+      });
+    }
+  }
+
+  if (unknownEdgeIds.length > 0) {
+    return { ok: false, reason: "unknown_edge_id", unknownEdgeIds };
+  }
+
+  if (mismatches.length > 0) {
+    return { ok: false, reason: "street_mismatch", mismatches };
+  }
+
+  return { ok: true, plan };
+}

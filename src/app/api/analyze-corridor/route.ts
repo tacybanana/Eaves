@@ -6,6 +6,7 @@ import {
   INTERVENTION_SYSTEM_PROMPT,
   urbanInterventionPlanResponseSchema,
   urbanInterventionPlanSchema,
+  validateInterventionPlanReferences,
 } from "@/lib/ai/interventionPrompt";
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
@@ -194,23 +195,30 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const allowedEdgeIds = new Set(
-    parsedBody.data.hotspots.map((hotspot) => hotspot.edgeId)
+  const referenceValidation = validateInterventionPlanReferences(
+    validatedPlan.data,
+    parsedBody.data.hotspots
   );
-  const unknownEdgeIds = validatedPlan.data.interventions
-    .map((item) => item.edgeId)
-    .filter((edgeId) => !allowedEdgeIds.has(edgeId));
+  if (!referenceValidation.ok) {
+    if (referenceValidation.reason === "unknown_edge_id") {
+      return NextResponse.json(
+        {
+          error:
+            "Model output referenced unknown edgeId values not present in the input hotspots.",
+          unknownEdgeIds: referenceValidation.unknownEdgeIds,
+        },
+        { status: 502 }
+      );
+    }
 
-  if (unknownEdgeIds.length > 0) {
     return NextResponse.json(
       {
         error:
-          "Model output referenced unknown edgeId values not present in the input hotspots.",
-        unknownEdgeIds,
+          "Model output targetStreet did not match the streetName for its hotspot edgeId.",
       },
       { status: 502 }
     );
   }
 
-  return NextResponse.json(validatedPlan.data, { status: 200 });
+  return NextResponse.json(referenceValidation.plan, { status: 200 });
 }
