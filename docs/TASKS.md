@@ -7,7 +7,7 @@ Use this file together with `docs/PRD.md` and `docs/DESIGN.md`. Complete one tas
 ## Phase 0: Repository Setup & Project Foundation
 
 - [x] Initialize Next.js project (App Router, TypeScript, Tailwind CSS) and install core dependencies: `maplibre-gl`, `@turf/turf`, `suncalc`, `@types/suncalc`, `zod`, `lucide-react`, `@google/genai`.
-- [ ] Setup `dev` & `main` branches: `dev` created and pushed to `origin/dev`; `main` has no commits yet (to be decided).
+- [x] Setup `dev` & `main` branches: `dev` and `main` created and pushed to `origin`; `main` is the default branch.
 - [x] Copy complete data type contracts into `src/types/eaves.ts`.
 - [x] Apply design system and CSS variables from `docs/DESIGN.md` to `src/app/globals.css` and `src/app/layout.tsx` (load sans & mono fonts).
 - [x] Phase 0 scaffold commits on `dev`:
