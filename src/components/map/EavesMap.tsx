@@ -421,6 +421,12 @@ export function EavesMap({
     void import('maplibre-gl').then((maplibregl) => {
       if (cancelled || !containerRef.current) return;
       mapLibreModuleRef.current = maplibregl;
+      maplibregl.setWorkerUrl(
+        new URL(
+          'maplibre-gl/dist/maplibre-gl-worker.mjs',
+          import.meta.url
+        ).toString()
+      );
 
       const initial = presetRef.current;
       const center: [number, number] = initial

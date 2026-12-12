@@ -102,7 +102,7 @@ export function TimeSliderDock({
   return (
     <section
       aria-label="Solar time controls"
-      className="eaves-panel pointer-events-auto absolute bottom-3 left-1/2 z-20 w-[min(520px,calc(100vw-24px))] -translate-x-1/2 rounded-md px-3.5 py-2.5"
+      className="eaves-panel pointer-events-auto absolute bottom-7 left-1/2 z-20 w-[min(520px,calc(100vw-24px))] -translate-x-1/2 rounded-md px-3.5 py-2.5 lg:bottom-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
