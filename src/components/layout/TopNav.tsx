@@ -1,7 +1,9 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
 import {
   BarChart3,
+  Clock,
   Compass,
   ExternalLink,
   Layers,
@@ -10,7 +12,12 @@ import {
   Thermometer,
 } from 'lucide-react';
 import type { WeatherContext } from '@/types/eaves';
-import { PRESET_LIST, type PresetId } from '@/lib/client/presets';
+import {
+  PRESET_LIST,
+  type AreaSource,
+  type PresetId,
+} from '@/lib/client/presets';
+import { getLiveLocalClock } from '@/lib/client/solarTime';
 
 export type WorkspaceTab = 'map' | 'benchmark' | 'architecture';
 
@@ -19,8 +26,44 @@ interface TopNavProps {
   onTabChange: (tab: WorkspaceTab) => void;
   selectedPresetId: PresetId;
   onSelectPreset: (presetId: PresetId) => void;
+  activeAreaSource?: AreaSource;
+  activeAreaName?: string;
+  timeZone: string | null;
+  timeZoneAbbreviation?: string | null;
+  utcOffsetSeconds: number | null;
+  centerLng: number;
   weather: WeatherContext | null;
   weatherLoading?: boolean;
+}
+
+const clockListeners = new Set<() => void>();
+let clockIntervalId: number | null = null;
+let currentEpochSec = Math.floor(Date.now() / 1000);
+
+function subscribeClock(listener: () => void): () => void {
+  clockListeners.add(listener);
+  if (clockIntervalId === null && typeof window !== 'undefined') {
+    currentEpochSec = Math.floor(Date.now() / 1000);
+    clockIntervalId = window.setInterval(() => {
+      currentEpochSec = Math.floor(Date.now() / 1000);
+      clockListeners.forEach((cb) => cb());
+    }, 1000);
+  }
+  return () => {
+    clockListeners.delete(listener);
+    if (clockListeners.size === 0 && clockIntervalId !== null) {
+      window.clearInterval(clockIntervalId);
+      clockIntervalId = null;
+    }
+  };
+}
+
+function getClockSnapshot(): number {
+  return currentEpochSec;
+}
+
+function getClockServerSnapshot(): null {
+  return null;
 }
 
 const TABS: Array<{
@@ -38,9 +81,31 @@ export function TopNav({
   onTabChange,
   selectedPresetId,
   onSelectPreset,
+  activeAreaSource = 'preset',
+  activeAreaName,
+  timeZone,
+  timeZoneAbbreviation,
+  utcOffsetSeconds,
+  centerLng,
   weather,
   weatherLoading = false,
 }: TopNavProps) {
+  const epochSec = useSyncExternalStore(
+    subscribeClock,
+    getClockSnapshot,
+    getClockServerSnapshot
+  );
+
+  const liveClock =
+    epochSec !== null
+      ? getLiveLocalClock(
+          new Date(epochSec * 1000),
+          timeZone,
+          utcOffsetSeconds,
+          centerLng
+        )
+      : null;
+
   const tempDisplay =
     weather !== null ? `${Math.round(weather.temperatureC)}°C` : '--°C';
   const uvDisplay =
@@ -98,16 +163,43 @@ export function TopNav({
           <select
             id="topnav-preset-select"
             aria-label="Area preset"
-            value={selectedPresetId}
-            onChange={(event) => onSelectPreset(event.target.value as PresetId)}
-            className="h-7 rounded border border-[var(--border-crisp)] bg-[var(--bg-panel-solid)] px-2 text-xs font-medium text-[var(--text-primary)]"
+            value={activeAreaSource === 'live' ? '__live__' : selectedPresetId}
+            onChange={(event) => {
+              if (event.target.value !== '__live__') {
+                onSelectPreset(event.target.value as PresetId);
+              }
+            }}
+            className="h-7 max-w-[170px] rounded border border-[var(--border-crisp)] bg-[var(--bg-panel-solid)] px-2 text-xs font-medium text-[var(--text-primary)]"
           >
+            {activeAreaSource === 'live' && (
+              <option value="__live__" disabled>
+                Live: {activeAreaName ?? 'Custom Area'}
+              </option>
+            )}
             {PRESET_LIST.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.name}
               </option>
             ))}
           </select>
+        </div>
+
+        <div
+          aria-label="Active area current local time"
+          title={
+            timeZone
+              ? `${timeZone}${timeZoneAbbreviation ? ` (${timeZoneAbbreviation})` : ''}`
+              : (liveClock?.tzLabel ?? 'Local time')
+          }
+          className="hidden items-center gap-1.5 rounded border border-[var(--border-crisp)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs text-[var(--text-primary)] md:flex"
+        >
+          <Clock
+            aria-hidden="true"
+            className="h-3.5 w-3.5 text-[var(--text-secondary)]"
+          />
+          <span className="font-telemetry whitespace-nowrap font-medium">
+            {liveClock ? `${liveClock.timeText} ${liveClock.tzLabel}` : '--:--:--'}
+          </span>
         </div>
 
         <div

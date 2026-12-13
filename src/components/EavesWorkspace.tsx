@@ -20,7 +20,11 @@ import {
   type PresetSnapshot,
 } from '@/lib/client/presets';
 import {
+  clampSolarMinutes,
   DEFAULT_SOLAR_MINUTES,
+  formatClockMinutes,
+  formatGmtOffsetLabel,
+  getLiveLocalClock,
   getTodayInTimeZone,
   MAX_SOLAR_MINUTES,
   MIN_SOLAR_MINUTES,
@@ -113,6 +117,7 @@ export function EavesWorkspace() {
     useState<RouteEndpoints | null>(null);
   const [advisorState, setAdvisorState] =
     useState<AdvisorState>(INITIAL_ADVISOR_STATE);
+  const [nowSyncNotice, setNowSyncNotice] = useState<string | null>(null);
 
   const [weatherState, setWeatherState] = useState<WeatherState>({
     forPresetId: null,
@@ -129,6 +134,23 @@ export function EavesWorkspace() {
   const presetMeta = getPresetMeta(selectedPresetId);
   const weatherLoading = weatherState.forPresetId !== selectedPresetId;
   const presetLoading = presetState.forPresetId !== selectedPresetId;
+  const currentWeather =
+    weatherState.forPresetId === selectedPresetId ? weatherState.data : null;
+
+  const activePreset = presetState.snapshot;
+
+  const effectiveCenterLng = activePreset?.center.lng ?? presetMeta.center.lng;
+  const effectiveTimeZone =
+    currentWeather?.timeZone ?? activePreset?.timeZone ?? presetMeta.timeZone;
+  const effectiveTimeZoneAbbr = currentWeather?.timeZoneAbbreviation ?? null;
+  const effectiveUtcOffsetSeconds =
+    currentWeather?.utcOffsetSeconds ??
+    (activePreset
+      ? activePreset.timezoneOffsetMinutes * 60
+      : presetMeta.timezoneOffsetMinutes * 60);
+  const effectiveOffsetMinutes = Math.round(effectiveUtcOffsetSeconds / 60);
+  const sliderTimeZoneLabel =
+    effectiveTimeZone ?? formatGmtOffsetLabel(effectiveUtcOffsetSeconds);
 
   useEffect(() => {
     startTransition(() => {
@@ -209,8 +231,6 @@ export function EavesWorkspace() {
     return () => controller.abort();
   }, [presetMeta.center.lat, presetMeta.center.lng, selectedPresetId]);
 
-  const activePreset = presetState.snapshot;
-
   const pedestrianGraph = useMemo(
     () => (activePreset ? buildPresetGraph(activePreset) : null),
     [activePreset]
@@ -250,6 +270,7 @@ export function EavesWorkspace() {
 
   const handleSelectPreset = useCallback((nextId: PresetId) => {
     setSelectedPresetId(nextId);
+    setNowSyncNotice(null);
     setAdvisorState(INITIAL_ADVISOR_STATE);
   }, []);
 
@@ -294,8 +315,39 @@ export function EavesWorkspace() {
   }, []);
 
   const handleTogglePlay = useCallback(() => {
+    setNowSyncNotice(null);
     setIsPlaying((prev) => !prev);
   }, []);
+
+  const handleMinutesChange = useCallback((minutes: number) => {
+    setNowSyncNotice(null);
+    setMinutesFromMidnight(minutes);
+  }, []);
+
+  const handleDateChange = useCallback((dateStr: string) => {
+    setNowSyncNotice(null);
+    setSelectedDate(dateStr);
+  }, []);
+
+  const handleSyncNow = useCallback(() => {
+    setIsPlaying(false);
+    const clock = getLiveLocalClock(
+      new Date(),
+      effectiveTimeZone,
+      effectiveUtcOffsetSeconds,
+      effectiveCenterLng
+    );
+    const clamped = clampSolarMinutes(clock.minutesOfDay);
+    setSelectedDate(clock.dateIso);
+    setMinutesFromMidnight(clamped);
+    if (!clock.isWithinSolarWindow) {
+      setNowSyncNotice(
+        `Local time ${clock.shortTimeText} (night) · clamped to ${formatClockMinutes(clamped)}`
+      );
+    } else {
+      setNowSyncNotice(null);
+    }
+  }, [effectiveTimeZone, effectiveUtcOffsetSeconds, effectiveCenterLng]);
 
   const handleLoadScenario = useCallback((scenario: BenchmarkScenario) => {
     setIsPlaying(false);
@@ -304,6 +356,7 @@ export function EavesWorkspace() {
     setMinutesFromMidnight(scenario.minutesOfDay);
     setHeatPenaltyWeight(scenario.heatPenaltyWeight);
     setCustomEndpoints(null);
+    setNowSyncNotice(null);
     setAdvisorState(INITIAL_ADVISOR_STATE);
     setMobilePanel('none');
     setActiveTab('map');
@@ -322,8 +375,8 @@ export function EavesWorkspace() {
     const instant = zonedDateTimeToUtc(
       selectedDate,
       committedMinutes,
-      activePreset.timeZone,
-      activePreset.timezoneOffsetMinutes
+      effectiveTimeZone,
+      effectiveOffsetMinutes
     );
     return computeShadeAndRoutes({
       preset: activePreset,
@@ -338,6 +391,8 @@ export function EavesWorkspace() {
     pedestrianGraph,
     selectedDate,
     committedMinutes,
+    effectiveTimeZone,
+    effectiveOffsetMinutes,
     origin,
     destination,
     heatPenaltyWeight,
@@ -416,7 +471,11 @@ export function EavesWorkspace() {
         onTabChange={setActiveTab}
         selectedPresetId={selectedPresetId}
         onSelectPreset={handleSelectPreset}
-        weather={weatherState.data}
+        timeZone={effectiveTimeZone}
+        timeZoneAbbreviation={effectiveTimeZoneAbbr}
+        utcOffsetSeconds={effectiveUtcOffsetSeconds}
+        centerLng={effectiveCenterLng}
+        weather={currentWeather}
         weatherLoading={weatherLoading}
       />
 
@@ -512,12 +571,14 @@ export function EavesWorkspace() {
 
           <TimeSliderDock
             minutesFromMidnight={minutesFromMidnight}
-            onMinutesChange={setMinutesFromMidnight}
+            onMinutesChange={handleMinutesChange}
             selectedDate={selectedDate ?? ''}
-            onDateChange={setSelectedDate}
-            timeZone={presetMeta.timeZone}
+            onDateChange={handleDateChange}
+            timeZone={sliderTimeZoneLabel}
             isPlaying={isPlaying}
             onTogglePlay={handleTogglePlay}
+            onSyncNow={handleSyncNow}
+            nowSyncNotice={nowSyncNotice}
             solar={shadeFrame?.solar ?? null}
           />
         </main>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect } from 'react';
-import { Calendar, Pause, Play, Sun } from 'lucide-react';
+import { Calendar, Clock, Pause, Play, Sun } from 'lucide-react';
 import type { SolarPosition } from '@/types/eaves';
 import {
   clampSolarMinutes,
@@ -19,6 +19,8 @@ interface TimeSliderDockProps {
   timeZone: string;
   isPlaying: boolean;
   onTogglePlay: () => void;
+  onSyncNow: () => void;
+  nowSyncNotice?: string | null;
   solar: SolarPosition | null;
 }
 
@@ -59,6 +61,8 @@ export function TimeSliderDock({
   timeZone,
   isPlaying,
   onTogglePlay,
+  onSyncNow,
+  nowSyncNotice = null,
   solar,
 }: TimeSliderDockProps) {
   const stepTime = useCallback(
@@ -102,7 +106,7 @@ export function TimeSliderDock({
   return (
     <section
       aria-label="Solar time controls"
-      className="eaves-panel pointer-events-auto absolute bottom-7 left-1/2 z-20 w-[min(520px,calc(100vw-24px))] -translate-x-1/2 rounded-md px-3.5 py-2.5 lg:bottom-3"
+      className="eaves-panel pointer-events-auto absolute bottom-7 left-1/2 z-20 w-[min(540px,calc(100vw-24px))] -translate-x-1/2 rounded-md px-3.5 py-2.5 lg:bottom-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
@@ -167,6 +171,20 @@ export function TimeSliderDock({
               className="font-telemetry bg-transparent text-[11px] font-medium text-[var(--text-primary)] outline-none"
             />
           </label>
+
+          <button
+            type="button"
+            onClick={onSyncNow}
+            aria-label="Sync solar slider to active area current local time"
+            title="Sync to active area current local time"
+            className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-crisp)] bg-[var(--bg-panel-solid)] px-2 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+          >
+            <Clock
+              aria-hidden="true"
+              className="h-3 w-3 text-[var(--color-shade-route)]"
+            />
+            <span>Now</span>
+          </button>
         </div>
       </div>
 
@@ -190,6 +208,16 @@ export function TimeSliderDock({
           18:00
         </span>
       </div>
+
+      {nowSyncNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="font-telemetry mt-1.5 rounded border border-[var(--border-crisp)] bg-[var(--bg-subtle)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)]"
+        >
+          {nowSyncNotice}
+        </div>
+      )}
 
       <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
         <span>
