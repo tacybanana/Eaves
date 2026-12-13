@@ -13,6 +13,9 @@ export interface WeatherContext {
   cloudCoverPct: number;
   timestampIso: string;
   isFallback?: boolean;
+  timeZone?: string;
+  timeZoneAbbreviation?: string;
+  utcOffsetSeconds?: number;
 }
 
 export interface BuildingFeature {

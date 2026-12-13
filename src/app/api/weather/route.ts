@@ -30,6 +30,9 @@ const openMeteoResponseSchema = z.object({
     cloud_cover: z.number(),
     time: z.string().optional(),
   }),
+  timezone: z.string().optional(),
+  timezone_abbreviation: z.string().optional(),
+  utc_offset_seconds: z.number().finite().optional(),
 });
 
 type WeatherResponse = WeatherContext & {
@@ -37,31 +40,40 @@ type WeatherResponse = WeatherContext & {
   isFallback: boolean;
 };
 
-function toIsoTimestamp(rawTime: string | undefined): string {
+/**
+ * Open-Meteo returns `current.time` as local wall time (no offset) when timezone=auto.
+ * Read it as if it were UTC, then subtract the location's offset to get true UTC.
+ */
+function toIsoTimestamp(rawTime: string | undefined, utcOffsetSeconds: number): string {
   if (!rawTime) {
     return new Date().toISOString();
   }
 
-  let normalized = rawTime.trim();
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(normalized)) {
-    normalized = `${normalized}:00Z`;
-  } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(normalized)) {
-    normalized = `${normalized}Z`;
+  const trimmed = rawTime.trim();
+  let normalized = trimmed;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)) {
+    normalized = `${trimmed}:00Z`;
+  } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(trimmed)) {
+    normalized = `${trimmed}Z`;
   }
+  // Only shift bare wall times; a string that already carries an offset is left as is.
+  const shiftMs = normalized === trimmed ? 0 : utcOffsetSeconds * 1000;
 
-  const parsed = new Date(normalized);
-  return Number.isNaN(parsed.getTime())
+  const parsedMs = Date.parse(normalized);
+  return Number.isNaN(parsedMs)
     ? new Date().toISOString()
-    : parsed.toISOString();
+    : new Date(parsedMs - shiftMs).toISOString();
 }
 
-function buildFallbackWeather(): WeatherResponse {
+// ponytail: solar-time offset estimate (15 deg per hour); ignores political zones and DST.
+function buildFallbackWeather(lng: number): WeatherResponse {
   return {
     temperatureC: 30,
     apparentTempC: 34,
     uvIndex: 7,
     cloudCoverPct: 35,
     timestampIso: new Date().toISOString(),
+    utcOffsetSeconds: Math.round(lng / 15) * 3600,
     source: "fallback",
     isFallback: true,
   };
@@ -83,7 +95,7 @@ export async function GET(request: NextRequest) {
           message: issue.message,
         })),
       },
-      { status: 400 }
+      { status: 400, headers: { "Cache-Control": "no-store" } }
     );
   }
 
@@ -95,7 +107,7 @@ export async function GET(request: NextRequest) {
     "current",
     "temperature_2m,apparent_temperature,uv_index,cloud_cover"
   );
-  upstreamUrl.searchParams.set("timezone", "UTC");
+  upstreamUrl.searchParams.set("timezone", "auto");
 
   try {
     const response = await fetch(upstreamUrl.toString(), {
@@ -104,7 +116,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!response.ok) {
-      return NextResponse.json(buildFallbackWeather(), {
+      return NextResponse.json(buildFallbackWeather(lng), {
         status: 200,
         headers: { "Cache-Control": "no-store" },
       });
@@ -114,19 +126,24 @@ export async function GET(request: NextRequest) {
     const parsedUpstream = openMeteoResponseSchema.safeParse(rawJson);
 
     if (!parsedUpstream.success) {
-      return NextResponse.json(buildFallbackWeather(), {
+      return NextResponse.json(buildFallbackWeather(lng), {
         status: 200,
         headers: { "Cache-Control": "no-store" },
       });
     }
 
-    const { current } = parsedUpstream.data;
+    const { current, timezone, timezone_abbreviation, utc_offset_seconds } =
+      parsedUpstream.data;
+    const utcOffsetSeconds = utc_offset_seconds ?? 0;
     const payload: WeatherResponse = {
       temperatureC: current.temperature_2m,
       apparentTempC: current.apparent_temperature,
       uvIndex: current.uv_index,
       cloudCoverPct: current.cloud_cover,
-      timestampIso: toIsoTimestamp(current.time),
+      timestampIso: toIsoTimestamp(current.time, utcOffsetSeconds),
+      timeZone: timezone,
+      timeZoneAbbreviation: timezone_abbreviation,
+      utcOffsetSeconds,
       source: "open-meteo",
       isFallback: false,
     };
@@ -136,7 +153,7 @@ export async function GET(request: NextRequest) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch {
-    return NextResponse.json(buildFallbackWeather(), {
+    return NextResponse.json(buildFallbackWeather(lng), {
       status: 200,
       headers: { "Cache-Control": "no-store" },
     });
