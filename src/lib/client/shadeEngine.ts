@@ -20,7 +20,7 @@ import type {
   RouteComparison,
   SolarPosition,
 } from '@/types/eaves';
-import type { PresetSnapshot } from './presets';
+import type { ActiveAreaSnapshot, PresetSnapshot } from './presets';
 
 export interface BuildingGeoProperties {
   id: string;
@@ -119,8 +119,10 @@ export function canopyToFeatureCollection(
   };
 }
 
-export function buildPresetGraph(preset: PresetSnapshot): PedestrianGraph {
-  return buildFootwayGraph(preset.footways);
+export function buildPresetGraph(
+  area: ActiveAreaSnapshot | PresetSnapshot
+): PedestrianGraph {
+  return buildFootwayGraph(area.footways);
 }
 
 export function snapCoordinateToGraph(
@@ -169,7 +171,7 @@ function hotspotsToGeoJson(hotspots: HotspotSegment[]): HotspotsGeoJson {
 }
 
 export function computeShadeAndRoutes(options: {
-  preset: PresetSnapshot;
+  preset: ActiveAreaSnapshot | PresetSnapshot;
   graph: PedestrianGraph;
   instant: Date;
   origin: [number, number];

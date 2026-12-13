@@ -18,6 +18,27 @@ export interface PresetMeta {
   jsonPath: string;
 }
 
+export type AreaSource = 'preset' | 'live';
+
+export interface ActiveAreaSnapshot extends ParsedOsmArea {
+  id: string;
+  source: AreaSource;
+  presetId?: PresetId;
+  name: string;
+  city?: string;
+  radiusMeters?: number;
+  timezoneOffsetMinutes: number;
+  timeZone: string | null;
+  center: { lat: number; lng: number };
+  bbox: { south: number; west: number; north: number; east: number };
+  defaultRoute: {
+    origin: [number, number];
+    destination: [number, number];
+  } | null;
+  attribution: string;
+  fetchedAt: string;
+}
+
 export interface PresetSnapshot extends ParsedOsmArea {
   id: PresetId;
   name: string;
@@ -32,6 +53,14 @@ export interface PresetSnapshot extends ParsedOsmArea {
   };
   attribution: string;
   fetchedAt: string;
+}
+
+export function toActiveAreaSnapshot(snapshot: PresetSnapshot): ActiveAreaSnapshot {
+  return {
+    ...snapshot,
+    source: 'preset',
+    presetId: snapshot.id,
+  };
 }
 
 export const PRESET_LIST: PresetMeta[] = [

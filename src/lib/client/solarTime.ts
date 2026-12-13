@@ -15,17 +15,117 @@ export function formatClockMinutes(minutesFromMidnight: number): string {
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
 
-export function getTodayInTimeZone(timeZone: string): string {
+export interface LiveLocalClock {
+  timeText: string;
+  shortTimeText: string;
+  dateIso: string;
+  tzLabel: string;
+  minutesOfDay: number;
+  isWithinSolarWindow: boolean;
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+export function formatGmtOffsetLabel(offsetSeconds: number): string {
+  const totalMinutes = Math.round(offsetSeconds / 60);
+  if (totalMinutes === 0) return 'GMT+0';
+  const sign = totalMinutes >= 0 ? '+' : '-';
+  const absMinutes = Math.abs(totalMinutes);
+  const hours = Math.floor(absMinutes / 60);
+  const minutes = absMinutes % 60;
+  return minutes === 0
+    ? `GMT${sign}${hours}`
+    : `GMT${sign}${hours}:${pad2(minutes)}`;
+}
+
+function getShortOffsetLabel(now: Date, timeZone: string): string | null {
   try {
-    return new Intl.DateTimeFormat('en-CA', {
+    const parts = new Intl.DateTimeFormat('en-US', {
       timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date());
+      timeZoneName: 'shortOffset',
+    }).formatToParts(now);
+    const tzPart = parts.find((part) => part.type === 'timeZoneName')?.value;
+    if (!tzPart) return null;
+    return tzPart === 'GMT' ? 'GMT+0' : tzPart;
   } catch {
-    return new Date().toISOString().slice(0, 10);
+    return null;
   }
+}
+
+export function getTodayInTimeZone(
+  timeZone?: string | null,
+  fallbackOffsetMinutes = 0
+): string {
+  if (timeZone && timeZone.trim().length > 0) {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+    } catch {
+      // Fall through to fixed-offset fallback.
+    }
+  }
+  const shifted = new Date(Date.now() + fallbackOffsetMinutes * 60_000);
+  return shifted.toISOString().slice(0, 10);
+}
+
+export function getLiveLocalClock(
+  now: Date,
+  timeZone?: string | null,
+  utcOffsetSeconds?: number | null,
+  fallbackLng = 0
+): LiveLocalClock {
+  const fallbackOffset =
+    typeof utcOffsetSeconds === 'number' && Number.isFinite(utcOffsetSeconds)
+      ? utcOffsetSeconds
+      : Math.round(fallbackLng / 15) * 3600;
+
+  if (timeZone && timeZone.trim().length > 0) {
+    try {
+      const parts = getZonedParts(now, timeZone);
+      const minutesOfDay = parts.hour * 60 + parts.minute;
+      const tzLabel =
+        getShortOffsetLabel(now, timeZone) ??
+        formatGmtOffsetLabel(fallbackOffset);
+
+      return {
+        timeText: `${pad2(parts.hour)}:${pad2(parts.minute)}:${pad2(parts.second)}`,
+        shortTimeText: `${pad2(parts.hour)}:${pad2(parts.minute)}`,
+        dateIso: `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`,
+        tzLabel,
+        minutesOfDay,
+        isWithinSolarWindow:
+          minutesOfDay >= MIN_SOLAR_MINUTES &&
+          minutesOfDay <= MAX_SOLAR_MINUTES,
+      };
+    } catch {
+      // Fall back to numeric offset below when Intl rejects the zone.
+    }
+  }
+
+  const shifted = new Date(now.getTime() + fallbackOffset * 1000);
+  const year = shifted.getUTCFullYear();
+  const month = shifted.getUTCMonth() + 1;
+  const day = shifted.getUTCDate();
+  const hour = shifted.getUTCHours();
+  const minute = shifted.getUTCMinutes();
+  const second = shifted.getUTCSeconds();
+  const minutesOfDay = hour * 60 + minute;
+
+  return {
+    timeText: `${pad2(hour)}:${pad2(minute)}:${pad2(second)}`,
+    shortTimeText: `${pad2(hour)}:${pad2(minute)}`,
+    dateIso: `${year}-${pad2(month)}-${pad2(day)}`,
+    tzLabel: formatGmtOffsetLabel(fallbackOffset),
+    minutesOfDay,
+    isWithinSolarWindow:
+      minutesOfDay >= MIN_SOLAR_MINUTES && minutesOfDay <= MAX_SOLAR_MINUTES,
+  };
 }
 
 function getZonedParts(utcDate: Date, timeZone: string) {
@@ -63,7 +163,7 @@ function getZonedParts(utcDate: Date, timeZone: string) {
 export function zonedDateTimeToUtc(
   dateStr: string,
   minutesFromMidnight: number,
-  timeZone: string,
+  timeZone?: string | null,
   fallbackOffsetMinutes = 0
 ): Date {
   const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -75,6 +175,10 @@ export function zonedDateTimeToUtc(
   const hour = Math.floor(clamped / 60);
   const minute = clamped % 60;
   const targetUtcAsLocalMs = Date.UTC(year, month - 1, day, hour, minute, 0);
+
+  if (!timeZone || timeZone.trim().length === 0) {
+    return new Date(targetUtcAsLocalMs - fallbackOffsetMinutes * 60_000);
+  }
 
   try {
     // Pass 1: estimate offset at target wall time
