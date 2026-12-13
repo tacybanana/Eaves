@@ -1,0 +1,35 @@
+{
+  "brand": "Eaves",
+  "tagline": "Walk in the shade",
+  "brief": "Peta rute pejalan kaki teduh: memproyeksikan bayangan gedung dan kanopi dari posisi matahari nyata, membandingkan rute tercepat dengan rute paling teduh, dan menandai titik panas.",
+  "adjectives": ["mewah", "elegan", "sederhana", "filosofis"],
+  "criteria": "Berbeda dari ikon cuaca dan pin peta, terbaca di 16 px, bekerja dalam satu warna, terasa tenang dan presisi.",
+  "nav": ["Peta", "Rute", "Metode"],
+  "brand_color": "#0F172A",
+  "greyscale": false,
+  "designer": "Eaves",
+  "round": 2,
+  "mockups": ["website", "favicon-tab", "app-icon", "signage", "social", "sticker"],
+  "concepts": [
+    {
+      "name": "Matahari e",
+      "symbol": "../eaves-symbol-color.svg",
+      "lockup": "../eaves-horizontal-color.svg",
+      "symbol_on_tile": "../eaves-symbol-reverse.svg",
+      "lockup_on_dark": "../eaves-horizontal-reverse.svg",
+      "tile_color": "#0F172A",
+      "idea": "Huruf e sebagai matahari; palangnya menjorok seperti tritisan, dan di bawahnya tertampung kolam teduh.",
+      "rationale": [
+        "Satu bentuk merangkum mesin Eaves: matahari, penghalang, bayangan",
+        "Palang menjorok keluar lingkaran = tritisan, asal nama produk",
+        "Amber hanya pada kolam teduh: panas yang sudah dijinakkan"
+      ]
+    }
+  ],
+  "recommendation": "Matahari e: identitas yang tenang, bisa dibaca di 16 px, dan langsung bercerita tentang cahaya dan naungan.",
+  "next_steps": [
+    "Selesai: favicon, icon.svg, apple-icon.png, public/site.webmanifest + ikon PNG, dan metadata/viewport dipasang di src/app & public/",
+    "Selesai: lockup horizontal bertoken tema dipasang di TopNav.tsx",
+    "Cek merek dagang sebelum rilis publik"
+  ]
+}
