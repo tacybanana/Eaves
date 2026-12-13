@@ -4,7 +4,6 @@ import { useSyncExternalStore } from 'react';
 import {
   BarChart3,
   Clock,
-  Compass,
   ExternalLink,
   Layers,
   Map as MapIcon,
@@ -112,23 +111,50 @@ export function TopNav({
     weather !== null ? `${weather.uvIndex.toFixed(1)}` : '--';
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-crisp)] bg-[var(--bg-panel-solid)] px-3 sm:px-4">
-      <div className="flex min-w-0 items-center gap-3 sm:gap-5">
-        <div className="flex shrink-0 items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border-crisp)] bg-[var(--bg-subtle)] text-[var(--color-solar-accent)]"
-          >
-            <Compass className="h-4 w-4" />
-          </span>
-          <span className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
-            Eaves
-          </span>
-        </div>
+    <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-crisp)] bg-[var(--bg-panel-solid)] px-2.5 sm:gap-3 sm:px-4">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-5">
+        {/* Master artwork: brand/logo/eaves-horizontal-color.svg */}
+        <svg
+          role="img"
+          aria-label="Eaves"
+          viewBox="0 0 760 256"
+          className="h-[33px] w-auto shrink-0 text-[var(--text-primary)]"
+        >
+          <path
+            d="M220 128A80 80 0 1 0 209.28 168"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="18"
+          />
+          <rect x="27" y="119" width="202" height="18" fill="currentColor" />
+          <path
+            d="M86.2 149H193.8A60 60 0 0 1 86.2 149Z"
+            fill="var(--color-solar-accent)"
+          />
+          <g transform="translate(266 70) scale(0.88)">
+            <g
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="16"
+              transform="translate(8 -84)"
+            >
+              <path d="M92 150A42 42 0 1 0 86.37 171" />
+              <circle cx="168" cy="150" r="42" />
+              <path d="M210 100V200" />
+              <path d="M438 150A42 42 0 1 0 432.37 171" />
+              <path d="M513.73 121.82A21 21 0 1 0 494 150A21 21 0 1 1 474.27 178.18" />
+            </g>
+            <g fill="currentColor" transform="translate(8 -84)">
+              <path d="M236 100H253L282 176.3L311 100H328L290 200H274Z" />
+              <rect x="0" y="142" width="100" height="16" />
+              <rect x="346" y="142" width="100" height="16" />
+            </g>
+          </g>
+        </svg>
 
         <nav
           aria-label="Primary sections"
-          className="flex items-center gap-1 overflow-x-auto"
+          className="flex items-center gap-0.5 overflow-x-auto sm:gap-1"
         >
           {TABS.map(({ id, label, Icon }) => {
             const isActive = activeTab === id;
@@ -137,22 +163,24 @@ export function TopNav({
                 key={id}
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
+                aria-label={label}
+                title={label}
                 onClick={() => onTabChange(id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded px-1 py-1.5 text-xs font-medium transition-colors sm:px-2.5 ${
                   isActive
                     ? 'bg-[var(--text-primary)] text-[var(--bg-panel-solid)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon aria-hidden="true" className="h-3.5 w-3.5" />
-                <span className="whitespace-nowrap">{label}</span>
+                <span className="hidden whitespace-nowrap sm:inline">{label}</span>
               </button>
             );
           })}
         </nav>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <div className="hidden items-center gap-1.5 xl:flex">
           <label
             htmlFor="topnav-preset-select"
@@ -204,7 +232,7 @@ export function TopNav({
 
         <div
           aria-label="Live solar and weather conditions"
-          className="flex items-center gap-2.5 rounded border border-[var(--border-crisp)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs text-[var(--text-primary)]"
+          className="flex items-center gap-1.5 rounded border border-[var(--border-crisp)] bg-[var(--bg-subtle)] px-2 py-1 text-xs text-[var(--text-primary)] sm:gap-2.5 sm:px-2.5"
         >
           <span className="inline-flex items-center gap-1">
             <Thermometer
@@ -246,9 +274,9 @@ export function TopNav({
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Eaves GitHub repository"
-          className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-crisp)] bg-[var(--bg-panel-solid)] px-2.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+          className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-crisp)] bg-[var(--bg-panel-solid)] px-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] sm:px-2.5"
         >
-          <span>GitHub</span>
+          <span className="hidden sm:inline">GitHub</span>
           <ExternalLink aria-hidden="true" className="h-3 w-3" />
         </a>
       </div>
