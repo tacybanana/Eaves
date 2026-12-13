@@ -62,7 +62,7 @@ Use this file together with `docs/PRD.md` and `docs/DESIGN.md`. Complete one tas
 - [x] Build `src/app/api/osm-area/route.ts` to support *Live OSM Fetch* outside the 3 area presets (radius safely capped to prevent timeouts).
 - [x] Build `src/lib/ai/interventionPrompt.ts` (strict system prompt + Zod schema for `UrbanInterventionPlan`).
 - [x] Build `src/app/api/analyze-corridor/route.ts` accepting `HotspotSegment[]` + `WeatherContext` and returning structured Urban Intervention Advisor recommendations.
-- [ ] **Phase 3 Verification:** Test `/api/analyze-corridor` with a real hotspot payload; confirm output passes Zod validation and references the exact `edgeId` and street names supplied.
+- [x] **Phase 3 Verification:** Test `/api/analyze-corridor` with a real hotspot payload; confirm output passes Zod validation and references the exact `edgeId` and street names supplied.
 
 ---
 
