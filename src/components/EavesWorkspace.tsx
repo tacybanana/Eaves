@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { BarChart3, SlidersHorizontal } from 'lucide-react';
@@ -13,9 +14,18 @@ import { DEFAULT_HEAT_PENALTY_WEIGHT } from '@/lib/routing/astarRouter';
 import { haversineMeters } from '@/lib/routing/graphBuilder';
 import type { UrbanInterventionPlan, WeatherContext } from '@/types/eaves';
 import {
+  DEFAULT_LIVE_RADIUS_METERS,
+  fetchLiveOsmArea,
+  type GeocodePlace,
+  type LiveRadiusMeters,
+} from '@/lib/client/liveArea';
+import {
   DEFAULT_PRESET_ID,
   getPresetMeta,
   loadPresetSnapshot,
+  toActiveAreaSnapshot,
+  type ActiveAreaSnapshot,
+  type AreaSource,
   type PresetId,
   type PresetSnapshot,
 } from '@/lib/client/presets';
@@ -66,7 +76,7 @@ const EavesMap = dynamic(
 );
 
 interface WeatherState {
-  forPresetId: PresetId | null;
+  forAreaKey: string | null;
   data: WeatherContext | null;
 }
 
@@ -77,7 +87,7 @@ interface PresetState {
 }
 
 interface RouteEndpoints {
-  forPresetId: PresetId;
+  forAreaId: string;
   origin: [number, number];
   destination: [number, number];
 }
@@ -93,8 +103,18 @@ const MAX_MAP_SNAP_DISTANCE_METERS = 150;
 
 export function EavesWorkspace() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('map');
+  const [activeSource, setActiveSource] = useState<AreaSource>('preset');
   const [selectedPresetId, setSelectedPresetId] =
     useState<PresetId>(DEFAULT_PRESET_ID);
+  const [liveArea, setLiveArea] = useState<ActiveAreaSnapshot | null>(null);
+  const [liveRadiusMeters, setLiveRadiusMeters] = useState<LiveRadiusMeters>(
+    DEFAULT_LIVE_RADIUS_METERS
+  );
+  const [liveAreaLoading, setLiveAreaLoading] = useState<boolean>(false);
+  const [liveAreaError, setLiveAreaError] = useState<string | null>(null);
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(
+    null
+  );
   const [minutesFromMidnight, setMinutesFromMidnight] = useState<number>(
     DEFAULT_SOLAR_MINUTES
   );
@@ -120,7 +140,7 @@ export function EavesWorkspace() {
   const [nowSyncNotice, setNowSyncNotice] = useState<string | null>(null);
 
   const [weatherState, setWeatherState] = useState<WeatherState>({
-    forPresetId: null,
+    forAreaKey: null,
     data: null,
   });
   const [presetState, setPresetState] = useState<PresetState>({
@@ -128,29 +148,69 @@ export function EavesWorkspace() {
     snapshot: null,
     error: null,
   });
+  const liveFetchAbortRef = useRef<AbortController | null>(null);
 
   const committedMinutes = useRafScheduledValue(minutesFromMidnight);
 
   const presetMeta = getPresetMeta(selectedPresetId);
-  const weatherLoading = weatherState.forPresetId !== selectedPresetId;
-  const presetLoading = presetState.forPresetId !== selectedPresetId;
+
+  const activeArea = useMemo<ActiveAreaSnapshot | null>(() => {
+    if (activeSource === 'live' && liveArea) {
+      return liveArea;
+    }
+    if (presetState.snapshot) {
+      return toActiveAreaSnapshot(presetState.snapshot);
+    }
+    return null;
+  }, [activeSource, liveArea, presetState.snapshot]);
+
+  const weatherTarget = useMemo(() => {
+    if (activeSource === 'live' && liveArea) {
+      return {
+        key: liveArea.id,
+        lat: liveArea.center.lat,
+        lng: liveArea.center.lng,
+      };
+    }
+    return {
+      key: `preset:${selectedPresetId}`,
+      lat: presetMeta.center.lat,
+      lng: presetMeta.center.lng,
+    };
+  }, [
+    activeSource,
+    liveArea,
+    selectedPresetId,
+    presetMeta.center.lat,
+    presetMeta.center.lng,
+  ]);
+
+  const weatherLoading = weatherState.forAreaKey !== weatherTarget.key;
+  const presetLoading =
+    activeSource === 'preset' && presetState.forPresetId !== selectedPresetId;
   const currentWeather =
-    weatherState.forPresetId === selectedPresetId ? weatherState.data : null;
+    weatherState.forAreaKey === weatherTarget.key ? weatherState.data : null;
 
-  const activePreset = presetState.snapshot;
-
-  const effectiveCenterLng = activePreset?.center.lng ?? presetMeta.center.lng;
+  const effectiveCenterLng = activeArea?.center.lng ?? presetMeta.center.lng;
   const effectiveTimeZone =
-    currentWeather?.timeZone ?? activePreset?.timeZone ?? presetMeta.timeZone;
+    currentWeather?.timeZone ??
+    activeArea?.timeZone ??
+    (activeSource === 'preset' ? presetMeta.timeZone : null);
   const effectiveTimeZoneAbbr = currentWeather?.timeZoneAbbreviation ?? null;
   const effectiveUtcOffsetSeconds =
     currentWeather?.utcOffsetSeconds ??
-    (activePreset
-      ? activePreset.timezoneOffsetMinutes * 60
+    (activeArea
+      ? activeArea.timezoneOffsetMinutes * 60
       : presetMeta.timezoneOffsetMinutes * 60);
   const effectiveOffsetMinutes = Math.round(effectiveUtcOffsetSeconds / 60);
   const sliderTimeZoneLabel =
     effectiveTimeZone ?? formatGmtOffsetLabel(effectiveUtcOffsetSeconds);
+
+  useEffect(() => {
+    return () => {
+      liveFetchAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     startTransition(() => {
@@ -207,8 +267,8 @@ export function EavesWorkspace() {
     const controller = new AbortController();
 
     const params = new URLSearchParams({
-      lat: String(presetMeta.center.lat),
-      lng: String(presetMeta.center.lng),
+      lat: String(weatherTarget.lat),
+      lng: String(weatherTarget.lng),
     });
 
     fetch(`/api/weather?${params.toString()}`, { signal: controller.signal })
@@ -219,56 +279,133 @@ export function EavesWorkspace() {
         return (await res.json()) as WeatherContext;
       })
       .then((data) => {
-        setWeatherState({ forPresetId: selectedPresetId, data });
+        setWeatherState({ forAreaKey: weatherTarget.key, data });
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') {
           return;
         }
-        setWeatherState({ forPresetId: selectedPresetId, data: null });
+        setWeatherState({ forAreaKey: weatherTarget.key, data: null });
       });
 
     return () => controller.abort();
-  }, [presetMeta.center.lat, presetMeta.center.lng, selectedPresetId]);
+  }, [weatherTarget.key, weatherTarget.lat, weatherTarget.lng]);
 
   const pedestrianGraph = useMemo(
-    () => (activePreset ? buildPresetGraph(activePreset) : null),
-    [activePreset]
+    () => (activeArea ? buildPresetGraph(activeArea) : null),
+    [activeArea]
   );
 
   const buildingsGeoJson = useMemo(
     () =>
-      activePreset ? buildingsToFeatureCollection(activePreset.buildings) : null,
-    [activePreset]
+      activeArea ? buildingsToFeatureCollection(activeArea.buildings) : null,
+    [activeArea]
   );
 
   const canopyGeoJson = useMemo(
-    () => (activePreset ? canopyToFeatureCollection(activePreset.canopy) : null),
-    [activePreset]
+    () => (activeArea ? canopyToFeatureCollection(activeArea.canopy) : null),
+    [activeArea]
   );
 
   const hasCustomEndpoints =
     customEndpoints !== null &&
-    activePreset !== null &&
-    customEndpoints.forPresetId === activePreset.id;
+    activeArea !== null &&
+    customEndpoints.forAreaId === activeArea.id;
 
   const origin = useMemo<[number, number] | null>(() => {
-    if (!activePreset) return null;
-    if (customEndpoints && customEndpoints.forPresetId === activePreset.id) {
+    if (!activeArea) return null;
+    if (customEndpoints && customEndpoints.forAreaId === activeArea.id) {
       return customEndpoints.origin;
     }
-    return activePreset.defaultRoute.origin;
-  }, [activePreset, customEndpoints]);
+    return activeArea.defaultRoute?.origin ?? null;
+  }, [activeArea, customEndpoints]);
 
   const destination = useMemo<[number, number] | null>(() => {
-    if (!activePreset) return null;
-    if (customEndpoints && customEndpoints.forPresetId === activePreset.id) {
+    if (!activeArea) return null;
+    if (customEndpoints && customEndpoints.forAreaId === activeArea.id) {
       return customEndpoints.destination;
     }
-    return activePreset.defaultRoute.destination;
-  }, [activePreset, customEndpoints]);
+    return activeArea.defaultRoute?.destination ?? null;
+  }, [activeArea, customEndpoints]);
+
+  const handleLoadLiveCoordinates = useCallback(
+    async ({
+      lat,
+      lng,
+      label,
+    }: {
+      lat: number;
+      lng: number;
+      label: string;
+    }) => {
+      liveFetchAbortRef.current?.abort();
+      const controller = new AbortController();
+      liveFetchAbortRef.current = controller;
+
+      setLiveAreaLoading(true);
+      setLiveAreaError(null);
+
+      try {
+        const snapshot = await fetchLiveOsmArea({
+          lat,
+          lng,
+          radiusMeters: liveRadiusMeters,
+          label,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+
+        setIsPlaying(false);
+        setNowSyncNotice(null);
+        setLiveArea(snapshot);
+        setActiveSource('live');
+        setCustomEndpoints(null);
+        setAdvisorState(INITIAL_ADVISOR_STATE);
+        setMapCenter(snapshot.center);
+        setLiveAreaLoading(false);
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        setLiveAreaError(
+          err instanceof Error ? err.message : 'Failed to load live OSM area.'
+        );
+        setLiveAreaLoading(false);
+      }
+    },
+    [liveRadiusMeters]
+  );
+
+  const handleSelectPlace = useCallback(
+    (place: GeocodePlace) => {
+      void handleLoadLiveCoordinates({
+        lat: place.lat,
+        lng: place.lng,
+        label: place.shortName,
+      });
+    },
+    [handleLoadLiveCoordinates]
+  );
+
+  const handleLoadMapCenter = useCallback(() => {
+    const target = mapCenter ?? activeArea?.center ?? presetMeta.center;
+    void handleLoadLiveCoordinates({
+      lat: target.lat,
+      lng: target.lng,
+      label: `Area ${target.lat.toFixed(4)}, ${target.lng.toFixed(4)}`,
+    });
+  }, [
+    mapCenter,
+    activeArea,
+    presetMeta.center,
+    handleLoadLiveCoordinates,
+  ]);
 
   const handleSelectPreset = useCallback((nextId: PresetId) => {
+    liveFetchAbortRef.current?.abort();
+    setLiveAreaLoading(false);
+    setLiveAreaError(null);
+    setActiveSource('preset');
     setSelectedPresetId(nextId);
     setNowSyncNotice(null);
     setAdvisorState(INITIAL_ADVISOR_STATE);
@@ -276,7 +413,7 @@ export function EavesWorkspace() {
 
   const handleMapClickCoordinate = useCallback(
     (coord: [number, number]) => {
-      if (!activePreset || !pedestrianGraph || !origin || !destination) return;
+      if (!activeArea || !pedestrianGraph || !origin || !destination) return;
       const snapped = snapCoordinateToGraph(pedestrianGraph, coord);
       if (
         !snapped ||
@@ -290,7 +427,7 @@ export function EavesWorkspace() {
         activePinTarget === 'destination' ? snapped : destination;
 
       setCustomEndpoints({
-        forPresetId: activePreset.id,
+        forAreaId: activeArea.id,
         origin: nextOrigin,
         destination: nextDestination,
       });
@@ -299,7 +436,7 @@ export function EavesWorkspace() {
         prev === 'origin' ? 'destination' : 'origin'
       );
     },
-    [activePreset, pedestrianGraph, origin, destination, activePinTarget]
+    [activeArea, pedestrianGraph, origin, destination, activePinTarget]
   );
 
   const handleResetEndpoints = useCallback(() => {
@@ -350,7 +487,11 @@ export function EavesWorkspace() {
   }, [effectiveTimeZone, effectiveUtcOffsetSeconds, effectiveCenterLng]);
 
   const handleLoadScenario = useCallback((scenario: BenchmarkScenario) => {
+    liveFetchAbortRef.current?.abort();
     setIsPlaying(false);
+    setLiveAreaLoading(false);
+    setLiveAreaError(null);
+    setActiveSource('preset');
     setSelectedPresetId(scenario.presetId);
     setSelectedDate(scenario.dateIso);
     setMinutesFromMidnight(scenario.minutesOfDay);
@@ -364,7 +505,7 @@ export function EavesWorkspace() {
 
   const shadeFrame = useMemo(() => {
     if (
-      !activePreset ||
+      !activeArea ||
       !pedestrianGraph ||
       !selectedDate ||
       !origin ||
@@ -379,7 +520,7 @@ export function EavesWorkspace() {
       effectiveOffsetMinutes
     );
     return computeShadeAndRoutes({
-      preset: activePreset,
+      preset: activeArea,
       graph: pedestrianGraph,
       instant,
       origin,
@@ -387,7 +528,7 @@ export function EavesWorkspace() {
       heatPenaltyWeight,
     });
   }, [
-    activePreset,
+    activeArea,
     pedestrianGraph,
     selectedDate,
     committedMinutes,
@@ -471,6 +612,8 @@ export function EavesWorkspace() {
         onTabChange={setActiveTab}
         selectedPresetId={selectedPresetId}
         onSelectPreset={handleSelectPreset}
+        activeAreaSource={activeSource}
+        activeAreaName={activeArea?.name}
         timeZone={effectiveTimeZone}
         timeZoneAbbreviation={effectiveTimeZoneAbbr}
         utcOffsetSeconds={effectiveUtcOffsetSeconds}
@@ -485,9 +628,9 @@ export function EavesWorkspace() {
           className="relative flex-1 w-full overflow-hidden bg-[var(--bg-canvas)]"
         >
           <EavesMap
-            preset={activePreset}
-            presetLoading={presetLoading}
-            presetError={presetState.error}
+            preset={activeArea}
+            presetLoading={presetLoading || liveAreaLoading}
+            presetError={activeSource === 'preset' ? presetState.error : null}
             canopyGeoJson={canopyGeoJson}
             shadowsGeoJson={shadeFrame?.shadows ?? null}
             buildingsGeoJson={buildingsGeoJson}
@@ -498,6 +641,7 @@ export function EavesWorkspace() {
             destination={destination}
             activePinTarget={activePinTarget}
             onMapClickCoordinate={handleMapClickCoordinate}
+            onMapCenterChange={setMapCenter}
             layerVisibility={layerVisibility}
           />
 
@@ -525,6 +669,20 @@ export function EavesWorkspace() {
               <ControlPanel
                 selectedPresetId={selectedPresetId}
                 onSelectPreset={handleSelectPreset}
+                activeAreaSource={activeSource}
+                activeAreaName={activeArea?.name ?? null}
+                activeAreaRadiusMeters={activeArea?.radiusMeters ?? null}
+                liveRadiusMeters={liveRadiusMeters}
+                onLiveRadiusChange={setLiveRadiusMeters}
+                mapCenter={mapCenter ?? activeArea?.center ?? presetMeta.center}
+                liveAreaLoading={liveAreaLoading}
+                liveAreaError={liveAreaError}
+                onDismissLiveError={() => setLiveAreaError(null)}
+                onSelectPlace={handleSelectPlace}
+                onLoadMapCenter={handleLoadMapCenter}
+                onLoadCoordinates={(coords) => {
+                  void handleLoadLiveCoordinates(coords);
+                }}
                 origin={origin}
                 destination={destination}
                 activePinTarget={activePinTarget}

@@ -10,7 +10,7 @@ import type {
   Marker,
   StyleSpecification,
 } from 'maplibre-gl';
-import type { PresetSnapshot } from '@/lib/client/presets';
+import type { ActiveAreaSnapshot, PresetSnapshot } from '@/lib/client/presets';
 import {
   EMPTY_FEATURE_COLLECTION,
   type BuildingsGeoJson,
@@ -131,7 +131,7 @@ function createPinElement(label: 'A' | 'B'): HTMLDivElement {
 }
 
 export interface EavesMapProps {
-  preset: PresetSnapshot | null;
+  preset: ActiveAreaSnapshot | PresetSnapshot | null;
   presetLoading: boolean;
   presetError: string | null;
   canopyGeoJson: CanopyGeoJson | null;
@@ -144,6 +144,7 @@ export interface EavesMapProps {
   destination: [number, number] | null;
   activePinTarget: ActivePinTarget;
   onMapClickCoordinate?: (coord: [number, number]) => void;
+  onMapCenterChange?: (center: { lat: number; lng: number }) => void;
   layerVisibility?: LayerVisibility;
 }
 
@@ -161,6 +162,7 @@ export function EavesMap({
   destination,
   activePinTarget,
   onMapClickCoordinate,
+  onMapCenterChange,
   layerVisibility = { shadows: true, canopy: true, hotspots: true },
 }: EavesMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -169,7 +171,7 @@ export function EavesMap({
   const originMarkerRef = useRef<Marker | null>(null);
   const destMarkerRef = useRef<Marker | null>(null);
 
-  const presetRef = useRef<PresetSnapshot | null>(preset);
+  const presetRef = useRef<ActiveAreaSnapshot | PresetSnapshot | null>(preset);
   const canopyRef = useRef<CanopyGeoJson | null>(canopyGeoJson);
   const shadowsRef = useRef<ShadowsGeoJson | null>(shadowsGeoJson);
   const buildingsRef = useRef<BuildingsGeoJson | null>(buildingsGeoJson);
@@ -178,6 +180,7 @@ export function EavesMap({
   const hotspotsRef = useRef<HotspotsGeoJson | null>(hotspotsGeoJson);
   const visibilityRef = useRef<LayerVisibility>(layerVisibility);
   const clickHandlerRef = useRef(onMapClickCoordinate);
+  const mapCenterChangeRef = useRef(onMapCenterChange);
   const fallbackAppliedRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
 
@@ -216,6 +219,10 @@ export function EavesMap({
   useEffect(() => {
     clickHandlerRef.current = onMapClickCoordinate;
   }, [onMapClickCoordinate]);
+
+  useEffect(() => {
+    mapCenterChangeRef.current = onMapCenterChange;
+  }, [onMapCenterChange]);
 
   const ensureEavesLayers = useCallback((map: MapLibreMap) => {
     if (!map.getSource(SOURCE_CANOPY)) {
@@ -385,7 +392,7 @@ export function EavesMap({
   }, []);
 
   const fitToPreset = useCallback(
-    (targetPreset: PresetSnapshot, immediate = false) => {
+    (targetPreset: ActiveAreaSnapshot | PresetSnapshot, immediate = false) => {
       const map = mapRef.current;
       if (!map) return;
 
@@ -465,6 +472,12 @@ export function EavesMap({
 
       instance.on('click', (event: MapMouseEvent) => {
         clickHandlerRef.current?.([event.lngLat.lng, event.lngLat.lat]);
+      });
+
+      instance.on('moveend', () => {
+        if (!instance || cancelled) return;
+        const c = instance.getCenter();
+        mapCenterChangeRef.current?.({ lat: c.lat, lng: c.lng });
       });
 
       instance.on('error', () => {
