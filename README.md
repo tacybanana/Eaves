@@ -66,7 +66,7 @@ To use the Urban Intervention Advisor, create an optional `.env.local` (see `.en
 
 ```bash
 GEMINI_API_KEY=your-key
-# GEMINI_MODEL=gemini-3.8-flash   # optional override
+# GEMINI_MODEL=gemini-3.5-flash-lite   # optional override
 ```
 
 The key is read only on the server and never sent to the browser.

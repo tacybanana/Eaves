@@ -9,7 +9,7 @@ import {
   validateModelInterventionResponse,
 } from "@/lib/ai/interventionPrompt";
 
-const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const MAX_REQUEST_BYTES = 64 * 1024;
 const GEMINI_TIMEOUT_MS = 20_000;
 
